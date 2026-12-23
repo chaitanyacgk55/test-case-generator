@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: s4hpc-tcgen-approuter
+  namespace: s4pc
+  labels: { app: s4hpc-tcgen-approuter }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: s4hpc-tcgen-approuter }
+  template:
+    metadata:
+      labels: { app: s4hpc-tcgen-approuter }
+    spec:
+      imagePullSecrets:
+        - name: dockerregistry-config
+      volumes:
+        # The XSUAA ServiceBinding Secret, mounted as files. @sap/xsenv reads it
+        # under SERVICE_BINDING_ROOT to identify the xsuaa binding.
+        - name: xsuaa-binding
+          secret:
+            secretName: s4hpc-tcgen-xsuaa-binding
+        # xs-app.json overlaid from a ConfigMap so routing/auth can change without
+        # rebuilding the image.
+        - name: xsapp
+          configMap:
+            name: s4hpc-tcgen-approuter-xsapp
+      containers:
+        - name: approuter
+          # Built in-cluster by k8s/build/kaniko-approuter.yaml.
+          image: localhost:32137/s4hpc-tcgen-approuter:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 5000
+              name: http
+          env:
+            - name: PORT
+              value: "5000"
+            # Approuter needs a (possibly empty) VCAP_APPLICATION to start.
+            - name: VCAP_APPLICATION
+              value: "{}"
+            # Kubernetes service-binding mode: read bindings from here, not VCAP_SERVICES.
+            - name: SERVICE_BINDING_ROOT
+              value: /bindings
+            # Forward every request to the internal app Service, carrying the JWT.
+            # timeout (ms) must exceed the longest generation run; default is 30s.
+            - name: destinations
+              value: '[{"name":"backend","url":"http://s4hpc-tcgen:8080","forwardAuthToken":true,"strictSSL":false,"timeout":900000}]'
+          volumeMounts:
+            - name: xsuaa-binding
+              mountPath: /bindings/s4hpc-tcgen-xsuaa
+              readOnly: true
+            - name: xsapp
+              mountPath: /app/xs-app.json
+              subPath: xs-app.json
+              readOnly: true
+          resources:
+            requests:
+              cpu: "50m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          # TCP probes only: every HTTP path on the approuter requires auth, so an
+          # httpGet probe gets 401/302 and the pod is marked NotReady. A TCP check
+          # just confirms the approuter is listening.
+          readinessProbe:
+            tcpSocket: { port: 5000 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 6
+          livenessProbe:
+            tcpSocket: { port: 5000 }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            failureThreshold: 3
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: s4hpc-tcgen-approuter
+  namespace: s4pc
+  labels: { app: s4hpc-tcgen-approuter }
+spec:
+  selector: { app: s4hpc-tcgen-approuter }
+  ports:
+    - port: 5000
+      targetPort: 5000
+      name: http

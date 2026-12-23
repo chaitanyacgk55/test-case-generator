@@ -1,0 +1,7 @@
+{
+  // The release's Node.js first on PATH in VS Code's terminals.
+  "terminal.integrated.env.windows": { "PATH": "${workspaceFolder}\\package\\node;${env:PATH}" },
+  // The bundled program, Node.js and VS Code download are not for reading or searching.
+  "files.watcherExclude": { "**/package/**": true, "**/testcase-generator/**": true },
+  "search.exclude": { "package": true, "testcase-generator": true }
+}

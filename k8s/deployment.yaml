@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: s4hpc-tcgen
+  namespace: s4pc
+  labels: { app: s4hpc-tcgen }
+spec:
+  # The agent keeps tasks in memory (TASK_TTL_MINUTES) and writes nothing durable,
+  # so it is stateless — no PVC. It can be scaled to >1 replica later IF sticky
+  # routing is added for in-flight gap rounds; keep 1 for simple, correct behaviour.
+  replicas: 1
+  selector:
+    matchLabels: { app: s4hpc-tcgen }
+  template:
+    metadata:
+      labels: { app: s4hpc-tcgen }
+    spec:
+      imagePullSecrets:
+        # Pull from Kyma's internal Docker Registry. dockerregistry-config is
+        # auto-created in this namespace by the docker-registry module.
+        - name: dockerregistry-config
+      containers:
+        - name: server
+          # Built in-cluster by k8s/build/kaniko-app.yaml and pushed to the
+          # internal registry. localhost:32137 is this cluster's pull nodePort —
+          # confirm with the DockerRegistry CR status (see DEPLOY.md §2).
+          image: localhost:32137/s4hpc-tcgen:v1
+          imagePullPolicy: Always   # mutable :v1 in the internal registry
+          ports:
+            - containerPort: 8080
+              name: http
+          envFrom:
+            # SAP AI Core credentials (AICORE_*). Generated from the local,
+            # gitignored .env by the kustomize secretGenerator.
+            - secretRef:
+                name: s4hpc-tcgen-secrets
+          env:
+            - name: PORT
+              value: "8080"
+            - name: HOST
+              value: "0.0.0.0"
+            - name: NODE_ENV
+              value: "production"
+            # Pick the SAP Generative AI Hub (AI Core) provider explicitly.
+            - name: LLM_PROVIDER
+              value: "sap-ai-core"
+            # The approuter performs the XSUAA login and scope check in front of
+            # this pod, and the pod is only reachable from the approuter (ClusterIP
+            # + NetworkPolicy). So the backend itself runs without its own auth.
+            - name: AUTH_MODE
+              value: "none"
+            - name: UI_ENABLED
+              value: "on"
+            - name: A2A_LEGACY_COMPAT
+              value: "on"
+            # Public URL that goes into the agent card — the gateway host.
+            - name: PUBLIC_URL
+              value: "https://s4hpc-tcgen.a0967b4.kyma.ondemand.com"
+            # HDI container binding requested for this deployment
+            # (growactive-tools-hdi, shared across growActive tools). The whole
+            # credentials object arrives as one JSON string under `credentials`.
+            # NOTE: the current app build does not read HANA — this binding is
+            # wired per request for future use; optional:true so an absent/renamed
+            # secret never blocks startup.
+            - name: HANA_CREDENTIALS
+              valueFrom:
+                secretKeyRef:
+                  name: growactive-tools-hdi-binding
+                  key: credentials
+                  optional: true
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1500m"
+              memory: "2Gi"
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3

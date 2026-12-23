@@ -1,0 +1,7 @@
+{
+  "name": "sap-testcase-agent",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A2A agent that generates SAP Cloud ALM manual test cases from functional design documents (FDDs)."
+}

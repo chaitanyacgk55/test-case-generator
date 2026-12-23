@@ -1,0 +1,48 @@
+# XSUAA service instance + binding for Kyma (BTP service operator).
+# Declares the app's scope, role template, and the role collection
+# Z_s4hpc_testcase_generator that end-users must be assigned (see DEPLOY.md §4).
+# The binding drops the OAuth credentials into the Secret s4hpc-tcgen-xsuaa-binding,
+# which the approuter mounts under SERVICE_BINDING_ROOT.
+#
+#   kubectl apply -f k8s/xsuaa.yaml
+apiVersion: services.cloud.sap.com/v1
+kind: ServiceInstance
+metadata:
+  name: s4hpc-tcgen-xsuaa
+  namespace: s4pc
+spec:
+  serviceOfferingName: xsuaa
+  servicePlanName: application
+  parameters:
+    xsappname: s4hpc-tcgen
+    tenant-mode: dedicated
+    description: "SAP Cloud ALM Test Case Generator"
+    scopes:
+      - name: "$XSAPPNAME.Access"
+        description: "Permission to use the Test Case Generator"
+    attributes: []
+    role-templates:
+      - name: TestCaseGenerator
+        description: "Users can generate SAP Cloud ALM test cases"
+        scope-references:
+          - "$XSAPPNAME.Access"
+        attribute-references: []
+    role-collections:
+      - name: Z_s4hpc_testcase_generator
+        description: "End-users of the SAP Cloud ALM Test Case Generator"
+        role-template-references:
+          - "$XSAPPNAME.TestCaseGenerator"
+    oauth2-configuration:
+      redirect-uris:
+        - "https://**"
+      credential-types:
+        - binding-secret
+---
+apiVersion: services.cloud.sap.com/v1
+kind: ServiceBinding
+metadata:
+  name: s4hpc-tcgen-xsuaa-binding
+  namespace: s4pc
+spec:
+  serviceInstanceName: s4hpc-tcgen-xsuaa
+  secretName: s4hpc-tcgen-xsuaa-binding

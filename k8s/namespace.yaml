@@ -1,0 +1,11 @@
+# OPTIONAL — only if you deploy into a NEW namespace instead of the shared s4pc.
+# For this deployment s4pc already exists, so this file is NOT applied and NOT part
+# of `kubectl apply -k .`. If you do use it, change `namespace: s4pc` to your new
+# name in kustomization.yaml and every k8s/*.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: s4pc
+  labels:
+    # Enable Istio sidecar injection — required for the APIRule to route to the pod.
+    istio-injection: enabled

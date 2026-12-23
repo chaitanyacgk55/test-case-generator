@@ -1,0 +1,263 @@
+# Deploy the SAP Cloud ALM Test Case Generator to BTP Kyma + Work Zone
+
+This follows the **same pattern already used for the SAP Code Reviewer** in this
+subaccount: plain `k8s/` manifests, images built in-cluster with Kaniko and pushed
+to Kyma's internal Docker Registry, a standalone **SAP Approuter** doing the XSUAA
+login in front of the app, and a Work Zone tile pointing at the gateway URL. The
+whole cluster side is **one command** (`kubectl apply -k .`); the only manual
+pieces are the BTP Cockpit clicks.
+
+Run every command from this project folder (the one containing this file).
+
+## Architecture
+
+The app is the self-contained Node.js A2A agent (`testcase-generator/tcgen.mjs`,
+UI at `/`, SAP AI Core backend). It has **no built-in auth in this deployment** —
+everything in front of it provides access control:
+
+```
+Work Zone tile (external URL, new window)
+      |  https://s4hpc-tcgen.a0967b4.kyma.ondemand.com
+      v
+Kyma Istio Gateway   (APIRule v2, noAuth, 900s timeout)
+      |  http://s4hpc-tcgen-approuter:5000
+      v
+SAP Approuter        (XSUAA OAuth2 login + "Access" scope check)
+      |  http://s4hpc-tcgen:8080  (internal ClusterIP)
+      v
+s4hpc-tcgen app      (Node.js UI + SAP AI Core generation)
+```
+
+The gateway is `noAuth` on purpose: a browser opening the tile carries no bearer
+token, and an APIRule `jwt` handler cannot perform an interactive login. The
+**Approuter** does the XSUAA auth-code flow and enforces the scope, then forwards
+to the internal app (which runs with `AUTH_MODE=none`, reachable only from the
+approuter via ClusterIP + NetworkPolicy).
+
+## Resolved values (this deployment)
+
+| Item | Value |
+|---|---|
+| Namespace | `s4pc` (shared commons — already exists) |
+| App URL / tile target | `https://s4hpc-tcgen.a0967b4.kyma.ondemand.com` |
+| XSUAA app name | `s4hpc-tcgen` |
+| Scope | `s4hpc-tcgen!t<id>.Access` |
+| Role collection | `Z_s4hpc_testcase_generator` |
+| AI Core deployment id | `deccb24b09f3721c` (Claude model, resource group `growactivaite`, region `eu-central-1`) |
+| HDI binding | `growactive-tools-hdi` (existing, shared; wired but not yet read by the app) |
+| App image | `localhost:32137/s4hpc-tcgen:v1` |
+| Approuter image | `localhost:32137/s4hpc-tcgen-approuter:v1` |
+| Registry (push, in-cluster) | `dockerregistry.docker-registry.svc.cluster.local:5000` |
+| Registry (pull, node port) | `localhost:32137` (cluster-specific — confirm on your cluster) |
+
+> **Cluster-specific values to confirm** before you start (they come from the
+> cluster, and the two above are carried over from the Code Reviewer deployment on
+> the same cluster):
+> - Domain: `kubectl get configmap shoot-info -n kube-system -o jsonpath='{.data.domain}'`
+>   — if it is **not** `a0967b4.kyma.ondemand.com`, change the host in
+>   `k8s/apirule.yaml` and `PUBLIC_URL` in `k8s/deployment.yaml`.
+> - Pull node port: `kubectl get dockerregistry default -n docker-registry -o jsonpath='{.status.internalAccess.pullAddress}'`
+>   — if it is not `localhost:32137`, change the `image:` in `k8s/deployment.yaml`
+>   and `k8s/approuter.yaml`.
+
+---
+
+## 0. One-time prerequisites
+
+| # | What | Where / Notes |
+|---|------|---------------|
+| 0.1 | Kyma runtime provisioned, `kubectl` + `kubelogin` on PATH, context active | `kubectl get ns` triggers the browser OIDC login. |
+| 0.2 | cluster-admin for your user | A ClusterRoleBinding to your email. |
+| 0.3 | Kyma **docker-registry** community module enabled | Kyma Dashboard → Modify Modules → Community Modules → add `docker-registry`; wait `Ready`. Auto-creates the `dockerregistry-config` pull secret in `s4pc`. |
+| 0.4 | SAP AI Core entitled, deployment `deccb24b09f3721c` running | Service key values go into `.env` (§1). |
+| 0.5 | SAP Build Work Zone, **standard edition**, subscribed | BTP Cockpit → Instances & Subscriptions. |
+| 0.6 | `Launchpad_Admin` role collection assigned to you | To build the Work Zone tile (§5). |
+| 0.7 | This project pushed to a Git repo Kaniko can read | Public repo = no credentials. Set the repo in the two `k8s/build/kaniko-*.yaml` (§2). |
+
+---
+
+## 1. Provide the AI Core credentials (local `.env`, never committed)
+
+```powershell
+copy .env.kyma.example .env
+```
+
+Open `.env` and fill the four values from the SAP AI Core **service key**
+(`clientid`, `clientsecret`, `url`, `serviceurls.AI_API_URL`). Already set for you:
+`AICORE_DEPLOYMENT_ID=deccb24b09f3721c`, `AICORE_RESOURCE_GROUP=growactivaite`
+(this deployment is **not** in `default` — `default` returns a 404), and
+`AICORE_MODEL_FAMILY=anthropic` (confirmed a Claude model). This is the same AI Core
+instance/deployment the SAP Code Reviewer uses (region `eu-central-1`).
+
+`.env` is gitignored; `kubectl apply -k .` turns it into the `s4hpc-tcgen-secrets`
+Secret automatically.
+
+---
+
+## 2. Build the two images in-cluster (Kaniko → internal registry)
+
+Edit **both** `k8s/build/kaniko-app.yaml` and `k8s/build/kaniko-approuter.yaml`:
+set `--context=git://github.com/<ORG>/<REPO>.git#refs/heads/<BRANCH>` to your repo
+and branch. If this project folder is a **subfolder** of the repo, add the
+`--context-sub-path` line noted in each file.
+
+```powershell
+kubectl apply -f k8s/build/kaniko-app.yaml
+kubectl apply -f k8s/build/kaniko-approuter.yaml
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-app       --timeout=15m
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-approuter --timeout=15m
+```
+
+Watch a build with `kubectl -n s4pc logs job/kaniko-build-tcgen-app -f`. The jobs
+push `s4hpc-tcgen:v1` and `s4hpc-tcgen-approuter:v1` to the internal registry.
+
+> The internal registry is development-grade (SAP does not recommend it for
+> production). For production, push the two images to your org registry instead
+> and change the `--destination` in the Kaniko jobs and the `image:` refs in
+> `k8s/deployment.yaml` + `k8s/approuter.yaml` accordingly, adding an
+> `imagePullSecret` for that registry.
+
+**No Git / no Kaniko?** Build locally and push to the same internal registry over a
+port-forward instead:
+
+```powershell
+# from this folder
+docker build -t s4hpc-tcgen:v1 .
+docker build -t s4hpc-tcgen-approuter:v1 ./approuter
+# then tag/push to wherever your cluster pulls from (see your registry's docs)
+```
+
+---
+
+## 3. Deploy the whole stack
+
+```powershell
+kubectl apply -k .
+```
+
+That single command (driven by `kustomization.yaml`) creates everything:
+
+- `k8s/xsuaa.yaml` — XSUAA `ServiceInstance` + `ServiceBinding` (the BTP operator
+  writes the credentials into `s4hpc-tcgen-xsuaa-binding`), including the role
+  collection `Z_s4hpc_testcase_generator`.
+- `k8s/networkpolicy.yaml` — allow gateway→approuter and approuter→app in `s4pc`.
+- `k8s/deployment.yaml` + `k8s/service.yaml` — the app (ClusterIP, internal only).
+- `k8s/approuter.yaml` — the Approuter Deployment + Service.
+- `k8s/apirule.yaml` — the v2 APIRule (gateway → approuter).
+- generated `s4hpc-tcgen-approuter-xsapp` ConfigMap (from `approuter/xs-app.json`).
+- generated `s4hpc-tcgen-secrets` Secret (from the local `.env`).
+
+Watch it come up:
+
+```powershell
+kubectl get pods -n s4pc -l app=s4hpc-tcgen -w
+kubectl get pods -n s4pc -l app=s4hpc-tcgen-approuter -w
+kubectl get apirule s4hpc-tcgen -n s4pc -o jsonpath='{.status.state}'   # Ready
+kubectl logs -n s4pc deploy/s4hpc-tcgen -c server --tail=50            # agent started, AI Core configured
+```
+
+Opening the URL directly now 401/redirects to login — expected; the tile handles SSO.
+
+> **On a fresh deploy**, the approuter pod may wait briefly while the BTP operator
+> reconciles `s4hpc-tcgen-xsuaa-binding`; it recovers once the binding is `READY`.
+
+---
+
+## 4. Assign the role collection
+
+`Z_s4hpc_testcase_generator` is created with the XSUAA instance. **Every user —
+including you for testing — must have it**, or the approuter returns **403 after a
+successful login**.
+
+- BTP Cockpit → **Security → Users** → pick the user → **Role Collections** →
+  **Assign Role Collection** → `Z_s4hpc_testcase_generator`.
+
+After assigning, open the app in a **fresh/incognito window** so a new token carries
+the `Access` scope.
+
+---
+
+## 5. Create the Work Zone tile (standard edition)
+
+The app is hosted in Kyma and reached by URL, so it does **not** appear under BTP
+"HTML5 Applications." Work Zone links to it as an **external-URL tile**. Content
+chain: `App → Group → Page → Space → Role (Everyone) → Site (published)`.
+
+In Work Zone **Site Manager**:
+
+1. Content Manager → **Create → App**: title `SAP Test Case Generator`; **URL**
+   `https://s4hpc-tcgen.a0967b4.kyma.ondemand.com`, **open in New Window**;
+   Semantic Object `S4HPCTestCaseGenerator`, Action `generate`; icon e.g.
+   `sap-icon://create-form`.
+2. Content Manager → **Create → Group** `S/4HANA PC Tools`; add the app to it.
+3. Create a **Page**; add a **section** that contains the group.
+4. Open the **`Everyone` Role** → Edit → add the **App, the Group, and the Space**.
+5. Site Directory → **Create Site** → **Set as Default** → **Publish**.
+
+---
+
+## 6. End-to-end verification
+
+1. Open the Work Zone site; the **SAP Test Case Generator** tile appears.
+2. Click it → new window → XSUAA login (silent SSO if already logged in) → the app UI loads.
+3. Upload a small functional design and generate — watch the pod:
+   ```powershell
+   kubectl logs -n s4pc deploy/s4hpc-tcgen -c server -f
+   ```
+
+---
+
+## The `growactive-tools-hdi` binding
+
+The binding you requested is wired into the app pod as `HANA_CREDENTIALS`
+(`k8s/deployment.yaml`), sourced from the existing shared Secret
+`growactive-tools-hdi-binding` in `s4pc` with `optional: true`. **The current app
+build does not read HANA**, so this binding is inert today — it is in place for a
+future build that logs to the shared container, and an absent/renamed secret never
+blocks startup. `k8s/hana.yaml` (not applied here) reproduces the instance+binding
+if it ever has to be recreated.
+
+---
+
+## Common issues (same cluster as the Code Reviewer, so the same fixes apply)
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `ImagePullBackOff` on `localhost:32137/...` | Image not built, module not `Ready`, pull secret missing, or node port changed | Run the Kaniko jobs (§2); check the DockerRegistry CR is `Ready`, `dockerregistry-config` exists in `s4pc`, and the `image:` node port matches `.status.internalAccess.pullAddress` |
+| **503 "upstream connect error … timeout"** at the gateway | `s4pc` default-deny-ingress blocks the pod | `k8s/networkpolicy.yaml` must be applied (it is, via `apply -k .`) |
+| Tile → **"RBAC: access denied"** | gateway `jwt` would expect a bearer token a browser lacks | Already handled — the APIRule is `noAuth`; the approuter does interactive login |
+| Approuter — **"No UAA service found"** | `@sap/xsenv` ignores `VCAP_SERVICES` in a pod | Already handled — binding Secret mounted + `SERVICE_BINDING_ROOT=/bindings` |
+| **503 "no healthy upstream"** (approuter) | httpGet probe hits the auth gate → NotReady | Already handled — approuter uses `tcpSocket` probes |
+| **ERR_TOO_MANY_REDIRECTS** | `xs-app.json` `welcomeFile` self-redirect | Already handled — no `welcomeFile` |
+| **403 after a successful login** | User lacks `Z_s4hpc_testcase_generator` | Assign it (§4); re-login in a fresh window |
+| Long generation → **504** | proxy/gateway default ~15–30s | Already handled — APIRule `timeout: 900` + approuter destination `timeout:900000` |
+| App log: `SAP AI Core settings missing` | `.env` incomplete | Fill all four AICORE_* service-key values + `AICORE_MODEL_FAMILY` (§1), then `kubectl apply -k .` and `kubectl rollout restart deploy/s4hpc-tcgen -n s4pc` |
+
+---
+
+## Upgrades
+
+```powershell
+# 1. Push code to your repo (code only)
+# 2. Rebuild in-cluster (Jobs are immutable: delete + re-apply)
+kubectl -n s4pc delete job kaniko-build-tcgen-app --ignore-not-found
+kubectl apply -f k8s/build/kaniko-app.yaml
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-app --timeout=15m
+# 3. Roll the Deployment (imagePullPolicy: Always re-pulls :v1)
+kubectl rollout restart -n s4pc deploy/s4hpc-tcgen
+kubectl rollout status  -n s4pc deploy/s4hpc-tcgen
+```
+
+Change routing/auth (`approuter/xs-app.json`) without an image rebuild:
+`kubectl apply -k .` then `kubectl rollout restart deploy/s4hpc-tcgen-approuter -n s4pc`.
+The tile URL is unchanged on upgrades.
+
+## Teardown
+
+```powershell
+kubectl delete -k .
+```
+
+Then in BTP Cockpit delete the Work Zone tile and the role-collection assignments.
+(The shared `growactive-tools-hdi` instance is **not** removed — it is not part of
+`apply -k .`.)

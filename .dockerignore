@@ -1,0 +1,30 @@
+# Keep the image to just the application folder. Everything below is either
+# local-run tooling, docs, deployment manifests, or secrets — none of it belongs
+# in the runtime image.
+.git
+.gitignore
+.DS_Store
+Thumbs.db
+
+# Local-run launchers and bundled Node/VS Code (Windows/Mac tester release)
+package/
+Start-TestCase-Generator.bat
+Start-TestCase-Generator.command
+.vscode/
+
+# Docs and feedback
+docs/
+README.md
+*.md
+
+# Secrets and local config
+.env
+.env.*
+!.env.kyma.example
+
+# Deployment artifacts (not needed inside the app image)
+k8s/
+approuter/
+kustomization.yaml
+Dockerfile
+xs-security.json

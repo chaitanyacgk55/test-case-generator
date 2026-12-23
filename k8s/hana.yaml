@@ -1,0 +1,41 @@
+# OPTIONAL / REFERENCE ONLY — the growactive-tools-hdi instance + binding.
+#
+# For THIS deployment you do NOT apply this file: the shared HDI container
+# `growActive-tools-hdi` and its binding Secret `growactive-tools-hdi-binding` are
+# ALREADY provisioned in the s4pc namespace (shared across growActive tools, e.g.
+# the SAP Code Reviewer). The app's deployment.yaml binds to that existing Secret
+# directly (HANA_CREDENTIALS, optional:true). This file is kept only so the binding
+# is reproducible if the instance ever has to be recreated — apply it on its own,
+# never via `kubectl apply -k .`.
+#
+#   kubectl apply -f k8s/hana.yaml
+#   kubectl get serviceinstance growactive-tools-hdi -n s4pc -w        # READY true
+#   kubectl get servicebinding  growactive-tools-hdi-binding -n s4pc   # READY true
+#
+# Prerequisite: an SAP HANA Cloud instance running in the subaccount and MAPPED to
+# the s4pc namespace (HANA Cloud Central -> instance -> Manage Configuration ->
+# Instance Mapping -> add the Kyma cluster id + namespace s4pc), and the
+# `hdi-shared` plan entitled.
+apiVersion: services.cloud.sap.com/v1
+kind: ServiceInstance
+metadata:
+  name: growactive-tools-hdi
+  namespace: s4pc
+spec:
+  serviceOfferingName: hana
+  servicePlanName: hdi-shared
+  externalName: growActive-tools-hdi
+  # If the subaccount has MORE THAN ONE SAP HANA Cloud instance, pin the target:
+  # parameters:
+  #   database_id: "<hana-cloud-instance-guid>"
+---
+apiVersion: services.cloud.sap.com/v1
+kind: ServiceBinding
+metadata:
+  name: growactive-tools-hdi-binding
+  namespace: s4pc
+spec:
+  serviceInstanceName: growactive-tools-hdi
+  secretName: growactive-tools-hdi-binding
+  # Store the whole credentials object as ONE JSON string under `credentials`.
+  secretKey: credentials

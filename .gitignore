@@ -1,0 +1,20 @@
+# Never commit runtime secrets. The Kyma deploy reads AI Core creds from this file.
+.env
+.env.*
+!.env.example
+!.env.kyma.example
+
+# Node / editor noise
+node_modules/
+npm-debug.log
+*.log
+.DS_Store
+Thumbs.db
+
+# Local tester-release tooling — NOT source, ~1 GB of redistributable binaries
+# (portable VS Code + Node for Windows/Mac). Not needed to build or deploy; the
+# container image is built from the Dockerfile + testcase-generator/ only.
+package/
+
+# Large demo media (26 MB) — not needed for the build; keep docs/user-guide.
+docs/demo/

@@ -1,0 +1,36 @@
+{
+  "xsappname": "s4hpc-tcgen",
+  "tenant-mode": "dedicated",
+  "description": "SAP Cloud ALM Test Case Generator — generates manual test cases from functional design documents",
+
+  "scopes": [
+    {
+      "name": "$XSAPPNAME.Access",
+      "description": "Permission to use the Test Case Generator"
+    }
+  ],
+
+  "attributes": [],
+
+  "role-templates": [
+    {
+      "name": "TestCaseGenerator",
+      "description": "Users can generate SAP Cloud ALM test cases",
+      "scope-references": ["$XSAPPNAME.Access"],
+      "attribute-references": []
+    }
+  ],
+
+  "role-collections": [
+    {
+      "name": "Z_s4hpc_testcase_generator",
+      "description": "End-users of the SAP Cloud ALM Test Case Generator",
+      "role-template-references": ["$XSAPPNAME.TestCaseGenerator"]
+    }
+  ],
+
+  "oauth2-configuration": {
+    "redirect-uris": ["https://**"],
+    "credential-types": ["binding-secret"]
+  }
+}

@@ -1,0 +1,67 @@
+{
+  // Terminal > Run Task… (or Ctrl+Shift+B, Cmd+Shift+B on a Mac, for the first one). Stop the app with
+  // the bin icon in the terminal panel, or Terminal > Terminate Task. On Windows they use the Node.js in
+  // package\node; on a Mac, Start-TestCase-Generator.command picks the Node.js for the Mac's processor.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Start the Test Case Generator",
+      "detail": "Starts the app and opens it in your browser (same as Start-TestCase-Generator.bat or .command)",
+      "type": "process",
+      "command": "${workspaceFolder}\\package\\node\\node.exe",
+      "args": ["tcgen.mjs"],
+      "options": { "cwd": "${workspaceFolder}\\testcase-generator" },
+      "osx": {
+        "command": "/bin/bash",
+        "args": ["${workspaceFolder}/Start-TestCase-Generator.command"],
+        "options": { "cwd": "${workspaceFolder}" }
+      },
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "Start the Test Case Generator (no browser)",
+      "detail": "Starts the app and prints the address to open in Chrome, Edge or Safari",
+      "type": "process",
+      "command": "${workspaceFolder}\\package\\node\\node.exe",
+      "args": ["tcgen.mjs", "--no-browser"],
+      "options": { "cwd": "${workspaceFolder}\\testcase-generator" },
+      "osx": {
+        "command": "/bin/bash",
+        "args": ["${workspaceFolder}/Start-TestCase-Generator.command", "--no-browser"],
+        "options": { "cwd": "${workspaceFolder}" }
+      },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true }
+    },
+    {
+      "label": "Open the user guide",
+      "detail": "Opens docs/user-guide/index.html in your browser: every screen, step by step",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "start docs\\user-guide\\index.html"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "osx": {
+        "command": "/usr/bin/open",
+        "args": ["docs/user-guide/index.html"]
+      },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "Create .env from .env.example",
+      "detail": "Copies .env.example to .env unless a .env exists; then open .env and set the model settings",
+      "type": "process",
+      "command": "cmd.exe",
+      "args": ["/d", "/c", "if exist .env (echo .env already exists: open it from the Explorer.) else (copy .env.example .env >nul && echo Created .env: open it from the Explorer and set the model settings.)"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "osx": {
+        "command": "/bin/bash",
+        "args": ["-c", "if [ -f .env ]; then echo '.env already exists: open it from the Explorer.'; else cp .env.example .env && echo 'Created .env: open it from the Explorer and set the model settings.'; fi"]
+      },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    }
+  ]
+}

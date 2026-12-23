@@ -1,0 +1,25 @@
+apiVersion: gateway.kyma-project.io/v2
+kind: APIRule
+metadata:
+  name: s4hpc-tcgen
+  namespace: s4pc
+spec:
+  # Public host = leftmost label + Kyma cluster domain. Confirm the domain with:
+  #   kubectl get configmap shoot-info -n kube-system -o jsonpath='{.data.domain}'
+  hosts:
+    - s4hpc-tcgen.a0967b4.kyma.ondemand.com
+  # Traffic enters the SAP Approuter, which performs the interactive XSUAA login
+  # (OAuth2 auth-code flow) and enforces the Access scope, then forwards to the
+  # internal app. The gateway itself does noAuth so it never blocks the login
+  # redirect/callback — auth is the approuter's job.
+  service:
+    name: s4hpc-tcgen-approuter
+    port: 5000
+  gateway: kyma-system/kyma-gateway
+  rules:
+    - path: /*
+      methods: [GET, POST, PUT, DELETE, PATCH, OPTIONS, HEAD]
+      noAuth: true
+      # Generation runs call AI Core and can take minutes; raise the gateway
+      # request timeout well above Istio's ~15s default (seconds; max 3900).
+      timeout: 900

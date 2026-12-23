@@ -1,0 +1,110 @@
+SAP CLOUD ALM TEST CASE GENERATOR - TESTER GUIDE
+================================================
+
+The Test Case Generator writes SAP Cloud ALM manual test cases for SAP S/4HANA Public Cloud. Give it
+a functional design (FD), a key user document (KUD) or a client process description, and the scope
+items' standard test scripts, and it will:
+
+  - ask about gaps in the documents before it writes (you can answer or skip)
+  - write test cases for the RICEFW object: positive, negative and end-to-end (E2E)
+  - starting from a scope item's standard test script: write only the client-specific test cases -
+    standard ones adapted for the client (ADAPTED) and new ones - and list the standard test cases
+    that need no change
+  - with several scope items: write integrated scenarios across them (INTEGRATED)
+  - give a Cloud ALM workbook to import, and a quality report
+
+We want your judgement as a functional consultant: are the test cases right and complete, could you
+execute the steps in the system, and are the tags and links right?
+
+
+WHAT YOU NEED
+-------------
+  1. The model settings from your project team (for .env), and internet access to that model.
+  2. A Windows PC, or a Mac (Apple silicon or Intel). Nothing to install: the release carries
+     Node.js and a portable VS Code in its package folder (the VS Code for Apple silicon Macs only).
+  3. Test documents you are allowed to share with the model provider. No real client data unless
+     your project has approved it.
+
+
+SET UP (ONCE) - WINDOWS
+-----------------------
+  1. If the zip came by email or Teams: right-click it, Properties, tick Unblock, OK.
+  2. Right-click the zip, Extract All. It takes a few seconds.
+  3. In the extracted folder, copy .env.example to .env. Open .env in Notepad and set the model
+     settings from your project team. Save it. Never send .env to anyone.
+
+
+SET UP (ONCE) - MAC
+-------------------
+  1. Copy the zip itself to the Mac (not a folder unpacked on Windows). Double-click it in Finder,
+     then move the S4HPC_TestCase_Generator folder out of Downloads to your home folder.
+  2. Double-click Start-TestCase-Generator.command. The first time, macOS says it cannot verify the
+     file: click Done, open System Settings > Privacy & Security, scroll down to
+     "Start-TestCase-Generator.command was blocked", click Open Anyway, then Open. Only once.
+  3. That first start makes .env from .env.example and opens it in TextEdit. Set the model settings
+     from your project team, without quotation marks. Save it (Cmd+S) and close TextEdit. Never send
+     .env to anyone. (Finder hides .env: Cmd+Shift+. shows hidden files.)
+
+
+RUN
+---
+  Windows: double-click Start-TestCase-Generator.bat. A black window opens, then the app in your
+  browser. Keep the black window open while you test; close it to stop the app.
+
+  Mac: double-click Start-TestCase-Generator.command. A Terminal window opens, then the app in your
+  browser. Keep the Terminal window open while you test; close it to stop the app (Terminate).
+
+  Or in VS Code: package\Open-VS-Code.bat on Windows, package/Open-VS-Code.command on an Apple
+  silicon Mac (first time: about a minute to set up). Choose "Yes, I trust the authors" when asked,
+  then Terminal > Run Build Task (Ctrl+Shift+B; Cmd+Shift+B on a Mac).
+
+
+WHAT TO TEST
+------------
+  Fill in one row of docs\TEST-FEEDBACK.csv per run.
+
+  The user guide shows every screen for each of these, with screenshots: open
+  docs\user-guide\index.html in your browser, or in VS Code: Terminal > Run Task > Open the user guide.
+  To see them run first, watch docs\demo\Test-Case-Generator-demo.mp4.
+
+  1. From an FD (and a KUD if you have one)
+     Upload the FD, give the process name and the RICEFW ID, Generate. Answer or skip the gap
+     questions. Check the test cases, the Quality tab, then download the Cloud ALM workbook.
+
+  2. E2E linking with the Signavio / Process Navigator test script
+     As 1, plus the scope item's test script. E2E test cases should walk the script's steps, with the
+     object linked in where the FD and KUD say it is triggered ("Signavio steps" on each card).
+
+  3. Start from the scope item's test script
+     Choose "Start from scope item test script". Upload the scope item's test script from SAP Process
+     Navigator (best: the Excel download for SAP Cloud ALM), then the FD, the KUD or a client process
+     description. Expect only client-specific test cases, tagged ADAPTED or new, and a list of the
+     standard test cases that need no change.
+
+  4. Several scope items
+     As 3, then add the test scripts of the other scope items the process runs through (up to 6).
+     Expect integrated scenarios across them, tagged INTEGRATED.
+
+  5. Import the workbook into SAP Cloud ALM (if you have access) and check it loads as expected.
+
+
+TROUBLESHOOTING
+---------------
+  - "Model: none configured": .env is missing or empty (set up step 3), then start again.
+  - "Model: misconfigured": the message names the setting to fix in .env.
+  - "Windows protected your PC" or a program is blocked: your company may not allow programs from
+    Downloads. Extract to a folder IT allows, or ask IT.
+  - Mac: "cannot be opened because you do not have permission", or nothing happens: the folder was
+    unpacked on Windows or copied without the zip's permissions. Copy the zip itself to the Mac and
+    unpack it there. Or in Terminal: bash ~/S4HPC_TestCase_Generator/Start-TestCase-Generator.command
+  - Mac: "Terminal would like to access files in your Downloads folder": click Allow, or move the
+    folder to your home folder.
+  - Mac, Intel: package/Open-VS-Code.command says its VS Code is for Apple silicon. The app does not
+    need VS Code; use one from your company's Self Service if you want it.
+  - The browser does not open: paste the address the black window (Terminal on a Mac) prints into
+    Chrome, Edge or Safari.
+  - Port 8080 in use: nothing to do; the app takes the next free port and prints it.
+  - VS Code tasks do nothing: VS Code is in Restricted Mode. Click "Restricted Mode" in its status
+    bar and trust the folder.
+  - Anything else: send the text of the black window (Terminal window on a Mac; no client data) with
+    your feedback row.

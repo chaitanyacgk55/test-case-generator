@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: s4hpc-tcgen
+  namespace: s4pc
+  labels: { app: s4hpc-tcgen }
+spec:
+  type: ClusterIP   # internal only; reached by the approuter, never the gateway
+  selector:
+    app: s4hpc-tcgen
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

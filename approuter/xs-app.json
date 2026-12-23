@@ -1,0 +1,14 @@
+{
+  "authenticationMethod": "route",
+  "sessionTimeout": 30,
+  "routes": [
+    {
+      "source": "^/(.*)$",
+      "target": "$1",
+      "destination": "backend",
+      "authenticationType": "xsuaa",
+      "scope": "$XSAPPNAME.Access",
+      "csrfProtection": false
+    }
+  ]
+}

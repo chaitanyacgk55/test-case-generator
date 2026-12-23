@@ -1,0 +1,12 @@
+{
+  "name": "s4hpc-tcgen-approuter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "XSUAA login proxy (SAP Approuter) in front of the SAP Cloud ALM Test Case Generator",
+  "dependencies": {
+    "@sap/approuter": "^16"
+  },
+  "scripts": {
+    "start": "node node_modules/@sap/approuter/approuter.js"
+  }
+}

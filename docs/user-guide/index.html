@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test Case Generator user guide</title>
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#0e1020);--ink:light-dark(#111827,#e7e9f2);--muted:light-dark(#4b5563,#a7acc2);
+  --line:light-dark(#e5e7eb,#262a43);--soft:light-dark(#eef2ff,#191c38);--band:light-dark(#4f46e5,#2b2773);
+  --brand:light-dark(#4338ca,#a5b4fc);--good:light-dark(#047857,#34d399);--warn:light-dark(#b45309,#fbbf24);--code:light-dark(#f3f4f6,#1a1d33)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+a{color:var(--brand)}
+h1,h2,h3{line-height:1.1;margin:0}
+h1{font-size:clamp(34px,5vw,50px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(26px,3.4vw,36px);font-weight:700;letter-spacing:-.015em;margin-bottom:10px}
+h3{font-size:19px;font-weight:600;margin:0 0 6px}
+p{margin:0 0 12px}
+code,kbd{font:14px/1.4 ui-monospace,Consolas,monospace;background:var(--code);padding:1px 5px;border-radius:4px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--band);color:#fff}
+header .wrap{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:40px;align-items:center;padding-top:44px;padding-bottom:44px}
+header p.lead{font-size:19px;color:#e0e7ff;margin:14px 0 22px;max-width:34em}
+header img{width:100%;height:auto;border-radius:10px;box-shadow:0 18px 50px rgba(0,0,0,.35);display:block}
+header small{display:block;color:#c7d2fe;font-size:13px;margin-top:10px}
+.flow{display:grid;gap:8px}
+.flow div{display:flex;gap:10px;align-items:baseline;background:rgba(255,255,255,.1);border-radius:8px;padding:9px 12px;font-size:15px;color:#fff}
+.flow b{flex:none;width:7.2em;color:#c7d2fe;font-weight:600}
+nav{border-bottom:1px solid var(--line);background:var(--bg);z-index:5}
+nav .wrap{display:flex;gap:2px;padding-top:8px;padding-bottom:8px;scrollbar-width:thin}
+nav a{padding:8px 11px;border-radius:7px;text-decoration:none;color:var(--muted);font-size:14.5px;font-weight:500;white-space:nowrap}
+nav a:hover,nav a:focus-visible{background:var(--soft);color:var(--brand)}
+@media(min-width:900px){nav{position:sticky;top:0}}
+section{padding:56px 0;border-bottom:1px solid var(--line)}
+section.alt{background:var(--soft)}
+section>.wrap>p.intro{font-size:18px;color:var(--muted);max-width:46em;margin-bottom:28px}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:36px;align-items:start;margin-top:34px}
+.step.wide{grid-template-columns:minmax(0,1fr)}
+.step ol,.step ul{margin:0 0 12px;padding-left:1.3em}
+.step li{margin-bottom:7px}
+figure{margin:0}
+figure img{width:100%;height:auto;display:block;border:1px solid var(--line);border-radius:10px;background:#f8f9fb}
+figcaption{font-size:13.5px;color:var(--muted);margin-top:7px}
+@media(max-width:899px){header .wrap,.step{grid-template-columns:minmax(0,1fr);gap:22px}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px;margin-top:22px}
+.box{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:18px}
+section.alt .box{border-color:transparent}
+.box h3{color:var(--brand)}
+.note{border-left:4px solid var(--good);background:var(--soft);padding:12px 16px;border-radius:0 8px 8px 0;margin:14px 0}
+section.alt .note{background:var(--bg)}
+.note.warn{border-color:var(--warn)}
+.note b:first-child{color:var(--good)}.note.warn b:first-child{color:var(--warn)}
+table{border-collapse:collapse;width:100%;font-size:15px;margin:10px 0 6px}
+th,td{text-align:left;vertical-align:top;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13.5px;color:var(--muted);font-weight:600}
+td:first-child{font-weight:600}
+.tag{display:inline-block;font-size:12.5px;font-weight:600;padding:1px 8px;border-radius:10px;border:1px solid;white-space:nowrap}
+.t-ad{color:#b45309;border-color:#fde68a;background:#fffbeb}.t-in{color:#0e7490;border-color:#a5f3fc;background:#ecfeff}.t-e2e{color:#5b3ec8;border-color:#c7bbf5;background:#f0eeff}
+footer{padding:36px 0 60px;color:var(--muted);font-size:14px}
+video{display:block;width:100%;height:auto;aspect-ratio:16/9;border-radius:12px;border:1px solid var(--line);background:#000;margin-top:6px}
+.print-only{display:none}
+@media print{
+  @page{size:A4;margin:12mm 11mm 14mm}
+  :root{color-scheme:light}
+  body{font-size:13.5px}
+  nav,video{display:none}
+  .print-only{display:block}
+  header,.tag,.note,section.alt{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  header .wrap{padding-top:22px;padding-bottom:22px;gap:16px}
+  header figure img{max-height:100mm}
+  figure img{width:auto;height:auto;max-width:100%;max-height:125mm}
+  figure,.box,.note,tr{break-inside:avoid}
+  h2,h3{break-after:avoid}
+  a{color:inherit;text-decoration:none}
+}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--muted)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div>
+      <h1>Test Case Generator user guide</h1>
+      <p class="lead">Turn a functional design, a key user document or a scope item's standard test script into SAP Cloud ALM manual test cases. You review them, then import the workbook into Cloud ALM.</p>
+      <div class="flow" aria-label="How a run works">
+        <div><b>You give</b>an FD and/or KUD, or the scope item's test script with what the client changes</div>
+        <div><b>It asks</b>about documents the FD refers to but you did not attach. Answer or skip.</div>
+        <div><b>It writes</b>positive, negative and E2E test cases, checks them against the rules and fixes the ones that break one</div>
+        <div><b>You get</b>test case cards, a quality report and an import-ready Cloud ALM workbook</div>
+      </div>
+    </div>
+    <figure>
+      <img src="img/home.png" width="848" height="844" alt="The Test Case Generator's start screen: the connection bar, three starting points, and the FD / KUD upload form">
+      <small>The real app with synthetic sample documents. The test cases on these screens are samples written for this guide, so the model line reads "sample / guide-screens". Yours shows the model your team set up.</small>
+    </figure>
+  </div>
+</header>
+
+<nav aria-label="Sections"><div class="wrap scroll">
+  <a href="#demo">Demo video</a><a href="#start">Set up</a><a href="#choose">Starting points</a><a href="#fd">From an FD / KUD</a><a href="#results">Results</a><a href="#script">From the test script</a><a href="#several">Several scope items</a><a href="#batch">Batch</a><a href="#interfaces">Interfaces</a><a href="#tips">Tips</a><a href="#trouble">Troubleshooting</a><a href="#privacy">Your data</a>
+</div></nav>
+
+<section id="demo" class="alt">
+  <div class="wrap">
+    <h2>Watch the demo</h2>
+    <p class="intro">Four demos in three minutes: from an FD, from a scope item's test script, several scope items, and a batch. It is the same sample run as the screenshots in this guide.</p>
+    <video controls preload="metadata" src="../demo/Test-Case-Generator-demo.mp4#t=1" width="1200" height="675">The video is <code>docs/demo/Test-Case-Generator-demo.mp4</code>.</video>
+    <p class="print-only">The demo video is <code>docs/demo/Test-Case-Generator-demo.mp4</code> in the release: open it in any video player.</p>
+  </div>
+</section>
+
+<section id="start">
+  <div class="wrap">
+    <h2>Set up and start</h2>
+    <p class="intro">You need the release ZIP (<code>S4HPC_TestCase_Generator_&lt;date&gt;.zip</code>) and the model settings from your project team. Nothing to install: the ZIP carries its own Node.js for Windows and Mac.</p>
+    <div class="cols">
+      <div class="box">
+        <h3>Set up on Windows (once)</h3>
+        <ol>
+          <li>If the ZIP came by email or Teams: right-click it, Properties, tick <b>Unblock</b>, OK.</li>
+          <li>Right-click the ZIP, <b>Extract All</b>.</li>
+          <li>In the extracted folder, copy <code>.env.example</code> to <code>.env</code>. Open <code>.env</code> in Notepad, enter the model settings from your team and save.</li>
+        </ol>
+      </div>
+      <div class="box">
+        <h3>Set up on a Mac (once)</h3>
+        <ol>
+          <li>Copy the ZIP itself to the Mac, not a folder unpacked on Windows. Double-click it, then move the <code>S4HPC_TestCase_Generator</code> folder to your home folder.</li>
+          <li>Double-click <code>Start-TestCase-Generator.command</code>. macOS blocks it the first time: open System Settings &gt; Privacy &amp; Security, click <b>Open Anyway</b>, then Open.</li>
+          <li>That first start creates <code>.env</code> and opens it in TextEdit. Enter the model settings, save with <kbd>Cmd</kbd>+<kbd>S</kbd> and close TextEdit.</li>
+        </ol>
+      </div>
+      <div class="box">
+        <h3>Start and stop</h3>
+        <p>Double-click <code>Start-TestCase-Generator.bat</code> (Windows) or <code>.command</code> (Mac). A black window (Terminal on a Mac) opens, then the app opens in your browser.</p>
+        <p>Keep that window open while you work. Close it to stop the app.</p>
+        <p>Or in VS Code: open <code>package\Open-VS-Code.bat</code> (Windows) or <code>package/Open-VS-Code.command</code> (Apple silicon Mac), then <b>Terminal &gt; Run Build Task</b>. <b>Terminal &gt; Run Task &gt; Open the user guide</b> opens this guide.</p>
+        <p>In the app, check the connection bar: it should name your model. "No model configured" means <code>.env</code> is missing or empty.</p>
+      </div>
+    </div>
+    <div class="note warn"><b>Never send <code>.env</code> to anyone.</b> It holds your model key. Your team may instead run a shared server: then open the address they give you and paste the API key into the connection bar.</div>
+  </div>
+</section>
+
+<section id="choose" class="alt">
+  <div class="wrap">
+    <h2>Choose a starting point</h2>
+    <p class="intro">The three buttons under the connection bar decide what the run starts from. They share the same results screens.</p>
+    <table class="stack">
+      <thead><tr><th>Starting point</th><th>Use it when</th><th>You upload</th><th>You get</th></tr></thead>
+      <tbody>
+        <tr><td>Start from FD / KUD</td><td>You are testing one RICEFW object: report, interface, enhancement, form or workflow</td><td>The FD, the KUD or both. Optional: mapping sheet, test data, the scope item's Signavio / Process Navigator test script</td><td>Test cases for the object. With a test script, the E2E ones walk its steps with the object linked in.</td></tr>
+        <tr><td>Start from scope item test script</td><td>The scope item's standard test cases are already in Cloud ALM and you need only what this client changes</td><td>The scope item's test script, plus the FD, the KUD or a client process description</td><td>Only client-specific test cases: <span class="tag t-ad">Adapted</span> standard ones and New ones, plus a list of standard test cases that need no change</td></tr>
+        <tr><td>Batch — multiple FDDs</td><td>You have several objects to cover at once</td><td>Several FDs (or KUDs), one row each</td><td>One set of results and one workbook per object</td></tr>
+      </tbody>
+    </table>
+    <p style="margin-top:14px">Starting from the test script, you can add up to five more scope items' scripts. The agent then also writes <span class="tag t-in">Integrated</span> scenarios that run across them, such as purchase order → goods receipt → supplier invoice → payment.</p>
+  </div>
+</section>
+
+<section id="fd">
+  <div class="wrap">
+    <h2>Start from an FD or KUD</h2>
+    <p class="intro">The example: a purchase order approval workflow (W001), with its FD and the scope item's Signavio test script.</p>
+
+    <div class="step">
+      <div>
+        <h3>Describe the object and upload the documents</h3>
+        <ol>
+          <li>Choose <b>Start from FD / KUD</b>.</li>
+          <li>Enter the <b>RICEFW ID</b> (it becomes the test case IDs, such as TC-W001-001) and the <b>Object / process title</b>, which is required. Choose the object type, SAP module and priority.</li>
+          <li>Drop the <b>FD</b> into the large box and, if you have it, the <b>KUD</b> into the one below.</li>
+        </ol>
+        <p>With both, expected results follow the FD, the steps follow the KUD's screens and labels, and any difference between them is listed in the quality report. A KUD on its own works too.</p>
+        <div class="note"><b>Best format:</b> PDF. The model then sees text, tables, images and diagrams. From Word (.docx) it gets text, tables and PNG/JPEG images; Visio-style diagrams are only noted as text.</div>
+      </div>
+      <figure><img src="img/fd-form.png" width="848" height="666" loading="lazy" alt="The FDD / object details card filled in for W001 with the FD uploaded"><figcaption>The object details with the FD uploaded.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Linked documents and embedded sheets</h3>
+        <p>As soon as you upload an FD, the app checks it, without calling the model:</p>
+        <ul>
+          <li><b>Links</b> in the FD, such as SharePoint files, are listed in a popup. The agent never opens links. Upload the file if you have it, or choose <b>Continue without these files</b>.</li>
+          <li>A <b>field mapping</b> or <b>test data</b> sheet embedded in the FD is used automatically and marked <b>Auto-detected in FDD</b>. Upload a separate file only if you have a newer one.</li>
+        </ul>
+      </div>
+      <figure><img src="img/links-popup.png" width="676" height="435" loading="lazy" alt="Popup: 1 linked document requires access, with an upload box and Continue without these files"><figcaption>The links popup, for an FD that links to a layout mock-up on SharePoint.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Add the process context (optional)</h3>
+        <p>In <b>E2E Process Context</b>, enter the scope item ID and upload the scope item's test script. To get it: SAP Process Navigator → the scope item → Accelerators → <b>Test script (SAP Cloud ALM)</b>.</p>
+        <p>With a script, the <span class="tag t-e2e">E2E</span> test cases walk its steps, and the agent works out from the FD and KUD where the object is triggered. The other test cases test the object on its own. The purple line confirms what will be used.</p>
+        <p>The client-specific process description is optional: up to 2,000 characters on where the client's process differs from standard.</p>
+      </div>
+      <figure><img src="img/fd-context.png" width="848" height="564" loading="lazy" alt="E2E process context card with scope item BMY and the test script uploaded"><figcaption>Scope item and test script added. Without a script, standard steps are never replayed from memory.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Set the scope and the Cloud ALM details</h3>
+        <ul>
+          <li><b>Scenario types:</b> positive, negative and end-to-end are on by default. Boundary, authorisation, performance and regression are extra. A performance test case needs a measurable requirement in the FD, such as a time limit; the agent's checks flag it otherwise.</li>
+          <li><b>Coverage target:</b> Quick (~5), Standard (~10), Comprehensive (~15) or Full (~20). It guides the depth, not an exact count: the agent may write fewer if requirements can be combined, or more if full coverage needs it.</li>
+          <li><b>Test phase:</b> UT, SIT, UAT or RT. For UAT, steps use Fiori app names and screen labels, never transaction codes or table fields.</li>
+          <li><b>Project</b> and <b>Owner</b> go into the workbook.</li>
+        </ul>
+      </div>
+      <figure><img src="img/fd-scope.png" width="848" height="501" loading="lazy" alt="Test case scope and Cloud ALM metadata cards"><figcaption>Scenario types, coverage target and the Cloud ALM metadata.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Generate, then answer the gap questions</h3>
+        <ol>
+          <li>Click <b>Generate test cases</b>.</li>
+          <li>The agent reads the FD for things it refers to but you did not attach. Each comes with a severity, the FD section and the expected format.</li>
+          <li>For each one: upload a file, or type or paste the details, or click <b>Skip this</b>.</li>
+          <li>Click <b>Add N items &amp; generate</b>, or <b>Generate without additional documents</b>.</li>
+        </ol>
+        <p>Skipped items are listed in the quality report, so a reviewer knows what was missing.</p>
+      </div>
+      <figure><img src="img/gap-questions.png" width="736" height="618" loading="lazy" alt="Missing documents detected: one gap answered in text, one skipped"><figcaption>One gap answered with text, one skipped.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Wait for the batches</h3>
+        <p>The test cases are written in batches, so each one gets full attention. The button shows the progress. Click <b>Stop</b> to cancel.</p>
+        <p>How long it takes depends on the model and the number of test cases.</p>
+      </div>
+      <figure><img src="img/progress.png" width="848" height="108" loading="lazy" alt="Progress: Generating batch 2 of 4 (3 test cases), with a Stop button"><figcaption>Progress while generating.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="results" class="alt">
+  <div class="wrap">
+    <h2>Read the results</h2>
+    <p class="intro">Three tabs: the test cases, the Cloud ALM workbook and the quality report. Review the cards and the report before you import anything.</p>
+
+    <div class="step">
+      <div>
+        <h3>Test case cards</h3>
+        <p>The line above the cards counts the test cases by type. Click a card to open it.</p>
+        <table>
+          <thead><tr><th>Field</th><th>What it holds</th></tr></thead>
+          <tbody>
+            <tr><td>Business rule</td><td>The FD rule the test case proves</td></tr>
+            <tr><td>Fit/Gap ref</td><td>FIT, GAP or PARTIAL, with the reason</td></tr>
+            <tr><td>Preconditions</td><td>What must exist before step 1</td></tr>
+            <tr><td>Test data</td><td>Values from your test data, or placeholders such as [PO_NUMBER] when none was given. Fill them in before testing.</td></tr>
+            <tr><td>Linked req.</td><td>The FD section or requirement</td></tr>
+            <tr><td>Signavio steps</td><td>Which script steps the test case walks and where the object comes in</td></tr>
+            <tr><td>Steps and expected result</td><td>The steps to run in the system, and the result to check at the end</td></tr>
+          </tbody>
+        </table>
+        <p><b>Copy all</b> copies every test case as text. After a run the button reads <b>Regenerate test cases</b>: change the form if you need to, and run again.</p>
+      </div>
+      <figure><img src="img/fd-cards.png" width="848" height="1085" loading="lazy" alt="Ten test cases; the first, an E2E test case, is open and shows its Signavio steps"><figcaption>The first card opens by itself. Here it is an E2E test case linked into the Signavio script at step 2.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Quality report</h3>
+        <p>What the run was based on and what to check. Rows appear only when they apply.</p>
+        <table>
+          <thead><tr><th>Row</th><th>What it tells you</th></tr></thead>
+          <tbody>
+            <tr><td>Generated from</td><td>The documents used: FD, KUD, test script, payload</td></tr>
+            <tr><td>Test cases</td><td>Delivered against requested, and in how many batches</td></tr>
+            <tr><td>Rule checks</td><td>Errors and warnings from the agent's checks (step counts, lengths, UAT wording, invented master data). The findings are listed below the table.</td></tr>
+            <tr><td>Self-check pass</td><td>Test cases sent back to the model to fix a rule error: fixed, dropped</td></tr>
+            <tr><td>Gaps skipped, links not opened</td><td>What the agent did not have</td></tr>
+            <tr><td>Input cut to fit</td><td>A document longer than the limit, and how much of it was used</td></tr>
+            <tr><td>Differences</td><td>Where the FD, KUD and test script disagree. Confirm these with the functional team.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <figure><img src="img/fd-quality.png" width="848" height="428" loading="lazy" alt="Quality report: generated from the FD and the Signavio script, 10 of 10 test cases, 0 errors, one gap skipped, E2E links and one difference"><figcaption>One difference to confirm: the FD's escalation rule has no step in the Signavio script.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Cloud ALM workbook</h3>
+        <p>On the <b>Cloud ALM XLSX</b> tab, click <b>Download XLSX for SAP Cloud ALM</b>. The file is named <code>SAP_CloudALM_TestCases_&lt;RICEFW ID&gt;_&lt;date&gt;.xlsx</code> and follows the Cloud ALM manual test case import template:</p>
+        <ul>
+          <li>one row per test step;</li>
+          <li>preconditions, test data, business rule and script steps in the first step's instructions;</li>
+          <li>the expected result on the last step;</li>
+          <li>status In Preparation, and the type as the Tag. Adapted and integrated test cases add <code>| ADAPTED</code> or <code>| INTEGRATED</code>, so you can filter on them in Cloud ALM.</li>
+        </ul>
+      </div>
+      <figure><img src="img/fd-workbook.png" width="848" height="562" loading="lazy" alt="Cloud ALM XLSX tab with the column mapping and the download button"><figcaption>The column mapping and the download button.</figcaption></figure>
+    </div>
+
+    <div class="step wide">
+      <div>
+        <h3>The first test case in the workbook</h3>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Test Case Name</th><th>Priority</th><th>Tag</th><th>Action Title</th><th>Action Expected Result</th></tr></thead>
+            <tbody>
+              <tr><td>TC-W001-001_Requisition to PO above 50,000: department head, then CFO approve</td><td>High</td><td>E2E</td><td>In Manage Purchase Requisitions, create a requisition for [MATERIAL] with a…</td><td></td></tr>
+              <tr><td></td><td></td><td></td><td>In Manage Purchase Orders, choose Create from Requisition and select the…</td><td></td></tr>
+              <tr><td></td><td></td><td></td><td>Save the purchase order and check that the approval workflow starts: the…</td><td></td></tr>
+              <tr><td></td><td></td><td></td><td>Log on as [DEPT_HEAD_USER]. In My Inbox, open the approval task for the…</td><td></td></tr>
+              <tr><td></td><td></td><td></td><td>Log on as [CFO_USER]. In My Inbox, open the approval task for the purchase…</td><td></td></tr>
+              <tr><td></td><td></td><td></td><td>In Manage Purchase Orders, open the purchase order and check its status and…</td><td>The CFO task appears only after the department head approves; after both approvals the status is Approved.</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p style="font-size:14px;color:var(--muted)">Five of the 13 columns, from the sample run. Action Title is cut at 80 characters; Action Instructions carries each full step.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="script">
+  <div class="wrap">
+    <h2>Start from the scope item's test script</h2>
+    <p class="intro">Use this when the standard test cases already exist in Cloud ALM. The agent writes only what this client needs on top. Example: scope item BMY, where the client adds a Finance approval and sends purchase orders by email only.</p>
+
+    <div class="step">
+      <div>
+        <h3>Upload the script, then say what the client changes</h3>
+        <ol>
+          <li>Choose <b>Start from scope item test script</b>. The script card now comes first.</li>
+          <li>Upload the scope item's test script. Best: the <b>Excel download for SAP Cloud ALM</b> from Process Navigator, which is read test case by test case. Word, PDF and other files are read as text. The scope item ID is filled in from the file name.</li>
+          <li>Say what the client changes: upload the FD or the KUD below, or write a client process description, or both.</li>
+          <li>Enter the title, choose the coverage target and click <b>Generate test cases</b>.</li>
+        </ol>
+        <p>With no FD or KUD there are no gap questions: the run goes straight to the results.</p>
+      </div>
+      <figure><img src="img/script-start.png" width="848" height="653" loading="lazy" alt="Standard test script card with the BMY script uploaded and a client process description"><figcaption>The BMY script with a client process description.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Adapted and New test cases</h3>
+        <ul>
+          <li><span class="tag t-ad">Adapted</span>: a standard test case changed for the client. <b>Standard steps</b> names the standard test case and activities, with the changed one marked, such as "S1.1-S1.3; change at S1.2".</li>
+          <li><b>New</b>: a test case with no standard counterpart, such as a rejection path for the client's new approval. It names the activity where it starts.</li>
+        </ul>
+        <p>The quality report lists every standard test case: which test cases adapt it or refer to it, or <b>no change — run the standard test case as it is</b>.</p>
+      </div>
+      <figure><img src="img/script-cards.png" width="848" height="866" loading="lazy" alt="Five test cases, two marked Adapted; the first is open with Origin and Standard steps"><figcaption>Two standard test cases adapted, three new ones.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>What stays standard</h3>
+        <p>Here the goods receipt test case (S2) needs no change, so you run it from Cloud ALM as it is. Only the five client-specific test cases go into the new workbook.</p>
+      </div>
+      <figure><img src="img/script-quality.png" width="848" height="474" loading="lazy" alt="Quality report: 2 standard test cases read, 2 adapted, 3 new, 1 needs no change"><figcaption>Coverage per standard test case.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="several" class="alt">
+  <div class="wrap">
+    <h2>Several scope items: integrated scenarios</h2>
+    <p class="intro">When the process runs through more than one scope item, add their scripts. The agent writes the client-specific test cases for each, then end-to-end scenarios across them.</p>
+
+    <div class="step">
+      <div>
+        <h3>Add the other scope items' scripts</h3>
+        <ol>
+          <li>After the first script, a <b>More scope items</b> box appears. Add each further script; its ID comes from the file name and you can correct it. Up to six scope items in all.</li>
+          <li>Choose how many <b>Integrated scenarios</b>: none, up to 2, 3 (the default) or 5.</li>
+          <li>Describe the client changes as before, and generate.</li>
+        </ol>
+        <p>The scripts share a 60,000-character limit; one script alone may use 40,000.</p>
+      </div>
+      <figure><img src="img/several-start.png" width="848" height="768" loading="lazy" alt="Two scripts, BMY and J60, with up to 2 integrated scenarios and a client process description"><figcaption>Procurement (BMY) and accounts payable (J60).</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Read an integrated scenario</h3>
+        <p>An <span class="tag t-in">Integrated</span> scenario is an E2E test case whose <b>Standard steps</b> chain the scope items in order, with each client change marked where it happens.</p>
+        <p>In the quality report, coverage is listed per scope item, and each integrated scenario shows the scope items it crosses.</p>
+      </div>
+      <figure><img src="img/several-cards.png" width="848" height="1064" loading="lazy" alt="Seven test cases; an Integrated scenario is open, chaining BMY and J60 steps"><figcaption>Purchase order through to payment, with the Finance approval and the invoice release tested where they happen.</figcaption></figure>
+    </div>
+
+    <div class="step">
+      <div>
+        <h3>Coverage across the scope items</h3>
+        <p>Use this list to plan the test run: each standard test case shows whether it is adapted, part of an integrated scenario, referred to, or unchanged.</p>
+      </div>
+      <figure><img src="img/several-quality.png" width="848" height="584" loading="lazy" alt="Quality report for two scope items with coverage per standard test case and two integrated scenarios"><figcaption>Coverage per scope item and the integrated scenarios.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="batch">
+  <div class="wrap">
+    <h2>Batch: several objects at once</h2>
+    <p class="intro">One queue, one row per object. Settings that apply to all (project, test phase, owner) are set once at the top.</p>
+    <div class="step">
+      <div>
+        <ol>
+          <li>Choose <b>Batch — multiple FDDs</b> and fill in the global settings.</li>
+          <li>Drop several FDs into the queue. In each row, enter the title (required) and RICEFW ID, and the object type and module. If a file is a KUD with no FD, set <b>this file is</b> to "a KUD (no FD)".</li>
+          <li>Click <b>Run pre-flight gap scan</b>. Each row turns <b>Ready</b> and lists its gaps and links. Settings are locked from here on.</li>
+          <li>Answer or skip the items in each row, then click <b>Generate all test cases</b>.</li>
+          <li>Each finished row has its own cards, workbook download and quality report. A summary says how many succeeded.</li>
+        </ol>
+        <p>Each row can also have its own test script, mapping, test data, KUD and payload, under the row's optional sections.</p>
+      </div>
+      <figure><img src="img/batch-queue.png" width="848" height="1069" loading="lazy" alt="Batch queue with two FDs after the pre-flight scan; the first row shows a gap and a link to resolve"><figcaption>After the scan: the first row has a gap and a link to resolve; the second row is collapsed.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section id="interfaces" class="alt">
+  <div class="wrap">
+    <h2>Interfaces: sample payloads</h2>
+    <p class="intro">Choose <b>Interface</b> as the object type and a <b>Sample payload</b> slot appears under the supplementary documents: XML, JSON, CSV, fixed-width text or Excel.</p>
+    <div class="cols">
+      <div class="box"><h3>Masked by default</h3><p>Before the model sees the payload, its values are masked: digits become 9, letters become A or a. Tags, keys and structure are kept, so the test cases can still check the format.</p></div>
+      <div class="box"><h3>Cleaned test data</h3><p>If the payload holds only cleaned test data, tick <b>This payload is cleaned test data — send it unmasked</b>. The quality report records that you declared it clean.</p></div>
+      <div class="box"><h3>No payload</h3><p>Without one, the agent asks for it in the gap questions. You can skip it.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="tips">
+  <div class="wrap">
+    <h2>Tips for good test cases</h2>
+    <div class="cols">
+      <div class="box"><h3>Give it the KUD</h3><p>With the KUD, steps use the screens, apps and labels as built. Without it, the quality report suggests generating again once the KUD is available.</p></div>
+      <div class="box"><h3>Send the test data</h3><p>A confirmed test data set (company codes, POs, suppliers) puts real values in the test cases. Without one you get placeholders such as [COMPANY_CODE] to fill in.</p></div>
+      <div class="box"><h3>Use the Excel script</h3><p>The Cloud ALM Excel download of a test script is read test case by test case. That is what makes the coverage list and the S1.2-style references possible.</p></div>
+      <div class="box"><h3>Answer the high gaps</h3><p>A two-line answer to a High gap, such as how approvers are found, often changes several test cases. Skip the ones you cannot answer.</p></div>
+      <div class="box"><h3>Pick the right phase</h3><p>UAT test cases are written in business language for key users. UT and SIT may name transactions and technical details.</p></div>
+      <div class="box"><h3>Review before import</h3><p>Check the rule findings and the differences in the quality report, and fill in the placeholders. You are responsible for what goes into Cloud ALM.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="trouble" class="alt">
+  <div class="wrap">
+    <h2>Troubleshooting</h2>
+    <table>
+      <thead><tr><th>You see</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td>"No model configured — generation is unavailable"</td><td><code>.env</code> is missing or empty. Set it up (see Set up) and start the app again.</td></tr>
+        <tr><td>The window says the model is misconfigured</td><td>The message names the setting to fix in <code>.env</code>.</td></tr>
+        <tr><td>"Enter an object / process title."</td><td>The title is required in every starting point.</td></tr>
+        <tr><td>"Upload an FD or a KUD (or both) first."</td><td>Starting from an FD / KUD needs at least one of them.</td></tr>
+        <tr><td>"Add what the client changes…"</td><td>Starting from the test script needs the FD, the KUD or a client process description.</td></tr>
+        <tr><td>"Select at least one scenario type."</td><td>Turn on at least one type under Test case scope.</td></tr>
+        <tr><td>"Generation failed — … invalid JSON"</td><td>Click Generate again; a retry usually works. If it says the response was cut off, choose a lower coverage target.</td></tr>
+        <tr><td>The browser does not open</td><td>Copy the address the black window (Terminal) shows into Chrome, Edge or Safari.</td></tr>
+        <tr><td>Port 8080 is in use</td><td>Nothing to do: the app takes the next free port and shows it.</td></tr>
+        <tr><td>Windows blocks the program</td><td>Your company may not allow programs from Downloads. Extract to a folder IT allows, or ask IT.</td></tr>
+        <tr><td>Mac: "no permission", or nothing happens</td><td>The folder was unpacked on Windows. Copy the ZIP itself to the Mac and unpack it there.</td></tr>
+        <tr><td>Anything else</td><td>Send the text of the black window (Terminal), with no client data, to your project team.</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="privacy">
+  <div class="wrap">
+    <h2>Your data</h2>
+    <div class="cols">
+      <div class="box"><h3>This computer only</h3><p>The app listens only on your own computer, with a key made for each start. Other people on the network cannot reach it.</p></div>
+      <div class="box"><h3>Documents go to the model</h3><p>What you upload is sent to the model provider in <code>.env</code>. Use only documents your project allows you to share with it. No real client data unless your project has approved it.</p></div>
+      <div class="box"><h3>Links and payloads</h3><p>Links inside an FD are never opened. Sample payload values are masked unless you declare them clean.</p></div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p><b>Terms.</b> FD: functional design. KUD: key user (training) document, the system as built. RICEFW: reports, interfaces, conversions, enhancements, forms, workflows. Scope item: an SAP Best Practices business process, such as BMY. Test script: the scope item's standard test cases from SAP Process Navigator (Signavio).</p>
+    <p>The screens and the demo video are from the real app, run with synthetic sample documents; the test cases on them are samples written for this guide, not output from a model run. They can be made again with <code>npm run docs:screens</code>, <code>npm run docs:video</code> and <code>npm run docs:pdf</code>.</p>
+  </div>
+</footer>
+</body>
+</html>
