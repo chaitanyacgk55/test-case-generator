@@ -19,6 +19,13 @@ spec:
   backoffLimit: 2
   ttlSecondsAfterFinished: 3600
   template:
+    metadata:
+      annotations:
+        # This is a one-shot Job. Without this, the injected Istio sidecar keeps
+        # running after the deployer container exits, so the pod never Completes.
+        # The deployer only needs egress to the external HTML5-repo endpoint (no
+        # mesh needed), so exclude it from the sidecar.
+        sidecar.istio.io/inject: "false"
     spec:
       restartPolicy: Never
       imagePullSecrets:
@@ -33,6 +40,23 @@ spec:
         - name: deployer
           image: localhost:32137/s4hpc-tcgen-html5-deployer:v1
           imagePullPolicy: Always
+          # @sap/html5-app-deployer uploads and logs "finished" but does not exit the
+          # Node process (an open handle keeps it alive), so the Job would never
+          # Complete. Run it, wait for the upload to finish, then exit 0/1 on the
+          # actual result. (WORKDIR /app comes from the image.)
+          command: ["sh", "-c"]
+          args:
+            - |
+              node node_modules/@sap/html5-app-deployer/index.js > /tmp/d.log 2>&1 &
+              PID=$!
+              for i in $(seq 1 120); do
+                grep -q "Application Deployer finished" /tmp/d.log && break
+                kill -0 "$PID" 2>/dev/null || break
+                sleep 2
+              done
+              cat /tmp/d.log
+              kill "$PID" 2>/dev/null || true
+              grep -q "successfully uploaded to Server" /tmp/d.log
           env:
             - name: SERVICE_BINDING_ROOT
               value: /bindings
