@@ -1,0 +1,30 @@
+# OPTIONAL — credentials for the s4pc governance brain (MCP).
+#
+# The app's deployment.yaml reads BRAIN_API_KEY from a Secret named `brain-access`
+# in the s4pc namespace, with optional:true. There are two cases:
+#
+#   1. The brain team ALREADY maintains a `brain-access` Secret in s4pc (the SAP
+#      Code Reviewer consumes the same one). If so, there is NOTHING to apply here —
+#      the app picks it up automatically. Check with:
+#         kubectl get secret brain-access -n s4pc
+#
+#   2. If no such Secret exists, create it from the API key the brain team gives you.
+#      Do NOT commit the real key — fill it in a local copy and apply that:
+#         cp k8s/brain-access.example.yaml k8s/brain-access.yaml   # gitignored
+#         # edit the key, then:
+#         kubectl apply -f k8s/brain-access.yaml
+#
+# This file is NOT part of `kubectl apply -k .` (it would otherwise ship a
+# placeholder key). The brain URL itself is a non-secret in-cluster address and is
+# set as a literal in deployment.yaml (BRAIN_MCP_URL), so it is not needed here.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: brain-access
+  namespace: s4pc
+type: Opaque
+stringData:
+  # From the brain team. Sent to the brain in the `x-api-key` header.
+  BRAIN_API_KEY: "<brain-api-key>"
+  # Optional override; deployment.yaml already sets this literally.
+  # BRAIN_MCP_URL: "http://brain.s4pc.svc.cluster.local:3002/mcp"

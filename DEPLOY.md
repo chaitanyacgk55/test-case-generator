@@ -206,6 +206,35 @@ In Work Zone **Site Manager**:
 
 ---
 
+## The s4pc governance brain (MCP) connection
+
+Provisioned the **same way as the SAP Code Reviewer**: the app deployment carries
+`BRAIN_MCP_URL=http://brain.s4pc.svc.cluster.local:3002/mcp`, `BRAIN_AUTH_HEADER=x-api-key`,
+and `BRAIN_API_KEY` from an optional `brain-access` Secret in `s4pc`. The opaque key
+goes in the **`x-api-key`** header, never `Authorization: Bearer` — the `s4pc` Istio
+mesh validates `Authorization` as a JWT and would reject an API key there. The brain
+does **not** use XSUAA.
+
+- If the brain team already maintains a `brain-access` Secret in `s4pc` (the Code
+  Reviewer uses the same one), nothing to do — `kubectl get secret brain-access -n s4pc`.
+- Otherwise create it from `k8s/brain-access.example.yaml` (see that file).
+
+> ⚠️ **Dormant today.** The current app bundle (`testcase-generator/tcgen.mjs`) has
+> **no MCP/brain client** — it does not read `BRAIN_*`. This wiring is in place so the
+> connection is ready for a future build that grounds generation in the brain (same
+> as the `growactive-tools-hdi` binding below). It changes nothing in the running app
+> until such a build ships. No egress NetworkPolicy is needed: the brain is in the
+> same `s4pc` namespace and `s4pc` only default-denies *ingress*.
+
+## XSUAA — this project has its own instance
+
+`k8s/xsuaa.yaml` creates a **dedicated** XSUAA instance for this project —
+`s4hpc-tcgen-xsuaa` (app name `s4hpc-tcgen`), **separate** from the Code Reviewer's —
+and its binding `s4hpc-tcgen-xsuaa-binding`, which is mounted into the approuter
+(`k8s/approuter.yaml`) so the approuter performs the XSUAA login and enforces the
+`Access` scope. This is the project's own XSUAA instance + binding; the brain
+connection above is independent of it.
+
 ## The `growactive-tools-hdi` binding
 
 The binding you requested is wired into the app pod as `HANA_CREDENTIALS`

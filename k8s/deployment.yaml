@@ -56,6 +56,29 @@ spec:
             # Public URL that goes into the agent card — the gateway host.
             - name: PUBLIC_URL
               value: "https://s4hpc-tcgen.a0967b4.kyma.ondemand.com"
+            # ── s4pc governance brain (MCP over Streamable HTTP) ──────────────
+            # Same wiring as the SAP Code Reviewer: the in-cluster brain URL + an
+            # API key passed in the `x-api-key` header (the s4pc Istio mesh reserves
+            # the Authorization header for JWT validation, so the opaque key goes in
+            # x-api-key, NOT Bearer). The URL is a non-secret in-cluster address, so
+            # it is a literal here; the key comes from the optional `brain-access`
+            # Secret (provided by the brain team — see k8s/brain-access.example.yaml).
+            #
+            # NOTE: the CURRENT app bundle (tcgen.mjs) does not read BRAIN_* — it has
+            # no MCP/brain client — so this wiring is DORMANT today, provisioned for a
+            # future build that grounds generation in the brain (same situation as the
+            # growactive-tools-hdi binding). optional:true so an absent Secret never
+            # blocks startup.
+            - name: BRAIN_MCP_URL
+              value: "http://brain.s4pc.svc.cluster.local:3002/mcp"
+            - name: BRAIN_AUTH_HEADER
+              value: "x-api-key"
+            - name: BRAIN_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: brain-access
+                  key: BRAIN_API_KEY
+                  optional: true
             # HDI container binding requested for this deployment
             # (growactive-tools-hdi, shared across growActive tools). The whole
             # credentials object arrives as one JSON string under `credentials`.
