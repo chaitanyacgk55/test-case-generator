@@ -92,15 +92,26 @@ spec:
             limits:
               cpu: "1500m"
               memory: "2Gi"
+          # The packaged tester-release app binds 127.0.0.1 only (its launch path
+          # ignores HOST), so a kubelet httpGet probe to the pod IP is refused. Probe
+          # over loopback from INSIDE the container with an exec instead. All real
+          # traffic reaches the app through the audit-proxy sidecar in the same pod
+          # (which binds 0.0.0.0 and forwards to 127.0.0.1:8088). The startupProbe
+          # covers the ~1 min load (10 MB mupdf WASM + first AI Core token).
+          startupProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:8088/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+            periodSeconds: 5
+            failureThreshold: 48   # up to ~240s to become healthy
           livenessProbe:
-            httpGet: { path: /healthz, port: 8088 }
-            initialDelaySeconds: 20
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:8088/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 3
           readinessProbe:
-            httpGet: { path: /healthz, port: 8088 }
-            initialDelaySeconds: 5
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:8088/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
@@ -155,17 +166,21 @@ spec:
             limits:
               cpu: "500m"
               memory: "256Mi"
-          # Pass-through health: the proxy forwards /healthz to the agent, so a 200
-          # here confirms both the proxy and the agent behind it are serving.
-          livenessProbe:
+          # Readiness is a pass-through /healthz (ready only once the agent behind it
+          # is serving). Liveness is a TCP check of the proxy itself, so the proxy is
+          # NOT killed while the agent is briefly down/restarting. A startupProbe gates
+          # both while the agent initializes.
+          startupProbe:
             httpGet: { path: /healthz, port: 8080 }
-            initialDelaySeconds: 20
+            periodSeconds: 5
+            failureThreshold: 48
+          livenessProbe:
+            tcpSocket: { port: 8080 }
             periodSeconds: 30
             timeoutSeconds: 10
             failureThreshold: 3
           readinessProbe:
             httpGet: { path: /healthz, port: 8080 }
-            initialDelaySeconds: 5
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 3
