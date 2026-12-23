@@ -181,22 +181,48 @@ the `Access` scope.
 
 ---
 
-## 5. Create the Work Zone tile (standard edition)
+## 5. Work Zone tile — auto-registered via the HTML5 App Repository
 
-The app is hosted in Kyma and reached by URL, so it does **not** appear under BTP
-"HTML5 Applications." Work Zone links to it as an **external-URL tile**. Content
-chain: `App → Group → Page → Space → Role (Everyone) → Site (published)`.
+Instead of hand-creating a URL tile, this project publishes a small **launcher
+HTML5 app** into the HTML5 Application Repository, so SAP Build Work Zone's
+**"HTML5 Apps" content automatically lists** `SAP Test Case Generator` in the
+Content Manager (no manual "Create → App"). The launcher redirects the browser to
+the Kyma-hosted app, where the approuter does the XSUAA login.
 
-In Work Zone **Site Manager**:
+Pieces: `work-zone/` (the deployer image + `resources/s4hpctestcasegenerator/`
+= `manifest.json` + `xs-app.json` + `index.html` redirect), `k8s/html5-repo.yaml`
+(the `html5-apps-repo` **app-host** instance), and `k8s/html5-deployer-job.yaml`
+(the upload Job). These are **not** part of `kubectl apply -k .` — run them once:
 
-1. Content Manager → **Create → App**: title `SAP Test Case Generator`; **URL**
-   `https://s4hpc-tcgen.a0967b4.kyma.ondemand.com`, **open in New Window**;
-   Semantic Object `S4HPCTestCaseGenerator`, Action `generate`; icon e.g.
-   `sap-icon://create-form`.
-2. Content Manager → **Create → Group** `S/4HANA PC Tools`; add the app to it.
-3. Create a **Page**; add a **section** that contains the group.
-4. Open the **`Everyone` Role** → Edit → add the **App, the Group, and the Space**.
-5. Site Directory → **Create Site** → **Set as Default** → **Publish**.
+```powershell
+# 1. app-host instance + binding
+kubectl apply -f k8s/html5-repo.yaml
+kubectl get serviceinstance s4hpc-tcgen-html5-host -n s4pc -w     # READY true
+
+# 2. build the deployer image (in-cluster)
+kubectl apply -f k8s/build/kaniko-html5-deployer.yaml
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-html5-deployer --timeout=15m
+
+# 3. upload the launcher app into the repo
+kubectl apply -f k8s/html5-deployer-job.yaml
+kubectl -n s4pc wait --for=condition=complete job/s4hpc-tcgen-html5-deploy --timeout=5m
+kubectl -n s4pc logs job/s4hpc-tcgen-html5-deploy    # "Resources were successfully uploaded to Server"
+```
+
+Re-run only step 3 (delete + re-apply the Job) whenever you change the launcher
+content; it replaces the app's content in the repo.
+
+Then in Work Zone **Content Manager** (give it a few minutes / refresh):
+
+1. The app **`SAP Test Case Generator`** now appears in the apps list (search for it).
+2. Open your **Group** (e.g. `GrowActivAIte`) → **Apps** → toggle its **Assignment
+   Status** on → **Save**.
+3. Make sure it's placed in a **Page/Space** section, add the **App + Group + Space**
+   to a **Role** (e.g. `Everyone`), and **Publish** the site.
+
+> If it doesn't show up after a few minutes, open Content Manager →
+> **Content Explorer / Channel refresh** (the "HTML5 Apps" channel), or re-open the
+> Content Manager — Work Zone standard aggregates repo apps on a short interval.
 
 ---
 
