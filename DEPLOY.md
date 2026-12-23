@@ -96,10 +96,9 @@ Secret automatically.
 
 ## 2. Build the two images in-cluster (Kaniko → internal registry)
 
-Edit **both** `k8s/build/kaniko-app.yaml` and `k8s/build/kaniko-approuter.yaml`:
-set `--context=git://github.com/<ORG>/<REPO>.git#refs/heads/<BRANCH>` to your repo
-and branch. If this project folder is a **subfolder** of the repo, add the
-`--context-sub-path` line noted in each file.
+The Kaniko jobs are already pointed at the public repo
+`github.com/chaitanyacgk55/test-case-generator` (branch `main`) — no edit needed.
+(If you fork/move the repo, update `--context=` in both `k8s/build/kaniko-*.yaml`.)
 
 ```powershell
 kubectl apply -f k8s/build/kaniko-app.yaml

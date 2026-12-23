@@ -53,10 +53,9 @@ spec:
         - name: kaniko
           image: gcr.io/kaniko-project/executor:v1.23.2
           args:
-            # ── EDIT: your repo + branch (public repo needs no credentials) ──
-            - --context=git://github.com/<ORG>/<REPO>.git#refs/heads/<BRANCH>
-            # If the project folder is a subfolder of the repo, uncomment:
-            # - --context-sub-path=S4HPC_TestCase_Generator
+            # Public repo -> no git credentials needed. Project folder is the repo
+            # root, so the Dockerfile and testcase-generator/ are at the context root.
+            - --context=git://github.com/chaitanyacgk55/test-case-generator.git#refs/heads/main
             - --dockerfile=Dockerfile
             - --destination=dockerregistry.docker-registry.svc.cluster.local:5000/s4hpc-tcgen:v1
             # Internal registry is plain HTTP / self-signed -> allow it.

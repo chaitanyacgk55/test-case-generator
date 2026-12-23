@@ -48,10 +48,8 @@ spec:
         - name: kaniko
           image: gcr.io/kaniko-project/executor:v1.23.2
           args:
-            # ── EDIT: your repo + branch ──
-            - --context=git://github.com/<ORG>/<REPO>.git#refs/heads/<BRANCH>
-            # Build context = the approuter/ subfolder. If the project folder is a
-            # subfolder of the repo, use: --context-sub-path=S4HPC_TestCase_Generator/approuter
+            - --context=git://github.com/chaitanyacgk55/test-case-generator.git#refs/heads/main
+            # Build context = the approuter/ subfolder of the repo.
             - --context-sub-path=approuter
             - --dockerfile=Dockerfile
             - --destination=dockerregistry.docker-registry.svc.cluster.local:5000/s4hpc-tcgen-approuter:v1
