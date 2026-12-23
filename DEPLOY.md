@@ -47,6 +47,7 @@ approuter via ClusterIP + NetworkPolicy).
 | HDI binding | `growactive-tools-hdi` (existing, shared; wired but not yet read by the app) |
 | App image | `localhost:32137/s4hpc-tcgen:v1` |
 | Approuter image | `localhost:32137/s4hpc-tcgen-approuter:v1` |
+| Audit-proxy image (sidecar) | `localhost:32137/s4hpc-tcgen-audit-proxy:v1` |
 | Registry (push, in-cluster) | `dockerregistry.docker-registry.svc.cluster.local:5000` |
 | Registry (pull, node port) | `localhost:32137` (cluster-specific — confirm on your cluster) |
 
@@ -103,12 +104,16 @@ The Kaniko jobs are already pointed at the public repo
 ```powershell
 kubectl apply -f k8s/build/kaniko-app.yaml
 kubectl apply -f k8s/build/kaniko-approuter.yaml
-kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-app       --timeout=15m
-kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-approuter --timeout=15m
+kubectl apply -f k8s/build/kaniko-audit-proxy.yaml
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-app         --timeout=15m
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-approuter   --timeout=15m
+kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-audit-proxy --timeout=15m
 ```
 
 Watch a build with `kubectl -n s4pc logs job/kaniko-build-tcgen-app -f`. The jobs
-push `s4hpc-tcgen:v1` and `s4hpc-tcgen-approuter:v1` to the internal registry.
+push `s4hpc-tcgen:v1`, `s4hpc-tcgen-approuter:v1`, and `s4hpc-tcgen-audit-proxy:v1`
+to the internal registry. (The audit-proxy is a sidecar — see the audit-logging
+section below.)
 
 > The internal registry is development-grade (SAP does not recommend it for
 > production). For production, push the two images to your org registry instead
@@ -235,15 +240,59 @@ and its binding `s4hpc-tcgen-xsuaa-binding`, which is mounted into the approuter
 `Access` scope. This is the project's own XSUAA instance + binding; the brain
 connection above is independent of it.
 
-## The `growactive-tools-hdi` binding
+## Audit logging into `AGENT_AUDIT_LOG` (the `growactive-tools-hdi` binding)
 
-The binding you requested is wired into the app pod as `HANA_CREDENTIALS`
-(`k8s/deployment.yaml`), sourced from the existing shared Secret
-`growactive-tools-hdi-binding` in `s4pc` with `optional: true`. **The current app
-build does not read HANA**, so this binding is inert today — it is in place for a
-future build that logs to the shared container, and an absent/renamed secret never
-blocks startup. `k8s/hana.yaml` (not applied here) reproduces the instance+binding
-if it ever has to be recreated.
+Because the agent ships as a prebuilt bundle (`tcgen.mjs`) we cannot modify, audit
+logging is done by a tiny **sidecar** container, `audit-proxy`, that sits in the
+agent pod and fronts it:
+
+```
+approuter ──▶ Service :8080 ──▶ [ audit-proxy :8080 ] ──▶ [ agent :8088 ]  (same pod, loopback)
+                                        │
+                                        └─▶ INSERT one row per generation into AGENT_AUDIT_LOG
+```
+
+The proxy streams every request/response through untouched (SSE, uploads,
+downloads) and, **after** each generation response, writes one row via the pure-JS
+`hdb` driver using the `growactive-tools-hdi` credentials (`HANA_CREDENTIALS`, from
+the shared `growactive-tools-hdi-binding` Secret). Logging is best-effort in a
+try/catch — it never delays or breaks a request, and if the Secret is absent it is
+simply skipped.
+
+What each column gets (and an honest limit):
+
+| Column | Value | Source |
+|---|---|---|
+| `USER` | the logged-in user | decoded from the approuter-forwarded XSUAA JWT (`email`/`user_name`) |
+| `AGENT_NAME` | `SAP Cloud ALM Test Case Generator` | env `AGENT_NAME` |
+| `LLM_MODEL` | `sap-ai-core/deccb24b09f3721c (claude)` | env `LLM_MODEL` (constant — the bundle doesn't return the model id; edit if you know the exact served model name) |
+| `TOKEN_CONSUMPTION` | `0` | **not observable at the HTTP boundary** — the bundle emits token usage only as OpenTelemetry attributes, never in the response. Exact tokens need a source-level hook inside the agent (which the Code Reviewer has). |
+| `TIMESTAMP` | now (UTC) | proxy |
+| `MESSAGE` | `POST /a2a/... -> 200 (1234ms)` (+ status/count if `AUDIT_SNIFF_RESPONSE=on`) | proxy |
+
+Tuning (env on the `audit-proxy` container in `k8s/deployment.yaml`): `LLM_MODEL`,
+`AGENT_NAME`, `AUDIT_PATHS` (which POST paths count as a generation),
+`AUDIT_SNIFF_RESPONSE` (`on` to enrich MESSAGE from the JSON response).
+
+> **Trade-off to know:** the sidecar is in the request path, so a bug there would
+> affect serving. It is deliberately minimal (pure stream passthrough; auditing runs
+> only after the response) and has its own health probes so Kyma restarts it if it
+> fails. If you ever want logging fully out of the request path with exact tokens,
+> that requires a source build of the agent that calls the logger internally — the
+> same approach the SAP Code Reviewer uses.
+
+Verify after a run:
+
+```powershell
+kubectl logs -n s4pc deploy/s4hpc-tcgen -c audit-proxy -f
+# expect per generation:  [audit] row written — user@corp POST /a2a/jsonrpc -> 200 ...
+```
+
+Then query the table (SAP HANA Database Explorer, or see the earlier `SYS.TABLE_COLUMNS` query):
+`SELECT * FROM "AGENT_AUDIT_LOG" ORDER BY "ID" DESC;`
+
+`k8s/hana.yaml` (not applied here) reproduces the instance+binding if it ever has to
+be recreated.
 
 ---
 

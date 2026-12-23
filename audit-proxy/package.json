@@ -1,0 +1,13 @@
+{
+  "name": "s4hpc-tcgen-audit-proxy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Sidecar reverse proxy that audit-logs Test Case Generator runs into the shared HANA AGENT_AUDIT_LOG table",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "hdb": "^0.19.9"
+  }
+}

@@ -26,9 +26,12 @@ spec:
           # confirm with the DockerRegistry CR status (see DEPLOY.md §2).
           image: localhost:32137/s4hpc-tcgen:v1
           imagePullPolicy: Always   # mutable :v1 in the internal registry
+          # The agent listens on an INTERNAL port; the audit-proxy sidecar below
+          # fronts it on 8080 (the Service/approuter target). Agent traffic is
+          # loopback within the pod only.
           ports:
-            - containerPort: 8080
-              name: http
+            - containerPort: 8088
+              name: agent
           envFrom:
             # SAP AI Core credentials (AICORE_*). Generated from the local,
             # gitignored .env by the kustomize secretGenerator.
@@ -36,7 +39,7 @@ spec:
                 name: s4hpc-tcgen-secrets
           env:
             - name: PORT
-              value: "8080"
+              value: "8088"
             - name: HOST
               value: "0.0.0.0"
             - name: NODE_ENV
@@ -79,12 +82,66 @@ spec:
                   name: brain-access
                   key: BRAIN_API_KEY
                   optional: true
-            # HDI container binding requested for this deployment
-            # (growactive-tools-hdi, shared across growActive tools). The whole
-            # credentials object arrives as one JSON string under `credentials`.
-            # NOTE: the current app build does not read HANA — this binding is
-            # wired per request for future use; optional:true so an absent/renamed
-            # secret never blocks startup.
+            # (HANA/HDI audit logging into AGENT_AUDIT_LOG is done by the
+            # audit-proxy sidecar below — that is where the growactive-tools-hdi
+            # binding is actually consumed. The agent bundle does not read HANA.)
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1500m"
+              memory: "2Gi"
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8088 }
+            initialDelaySeconds: 20
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 3
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8088 }
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+
+        # ── Sidecar: audit-proxy ────────────────────────────────────────────
+        # A thin transparent reverse proxy in front of the agent. It streams all
+        # traffic through to the agent on 127.0.0.1:8088 and writes ONE row into
+        # the shared HANA table AGENT_AUDIT_LOG per generation (USER from the
+        # forwarded XSUAA JWT, AGENT_NAME, LLM_MODEL, TIMESTAMP, MESSAGE;
+        # TOKEN_CONSUMPTION=0 — tokens are not observable at the HTTP boundary).
+        # Audit logging is best-effort and runs AFTER the response, so it never
+        # delays or breaks a request. This is how the growactive-tools-hdi binding
+        # is consumed.
+        - name: audit-proxy
+          image: localhost:32137/s4hpc-tcgen-audit-proxy:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8080
+              name: http
+          env:
+            - name: AUDIT_PORT
+              value: "8080"
+            - name: BACKEND_URL
+              value: "http://127.0.0.1:8088"
+            - name: AGENT_NAME
+              value: "SAP Cloud ALM Test Case Generator"
+            # This deployment calls one AI Core deployment (deccb24b09f3721c, a
+            # Claude model). The bundle does not return the model id, so log it as a
+            # configured constant. Set this to the exact served model name if known.
+            - name: LLM_MODEL
+              value: "sap-ai-core/deccb24b09f3721c (claude)"
+            # Paths (POST) that count as a generation to audit. On /a2a/jsonrpc only
+            # send/stream methods are logged (polling calls are skipped).
+            - name: AUDIT_PATHS
+              value: "/a2a,/v1/messages"
+            # Set to "on" to enrich MESSAGE with run status / test-case count by
+            # peeking JSON responses (bounded, best-effort). Default off = pure passthrough.
+            - name: AUDIT_SNIFF_RESPONSE
+              value: "off"
+            # HDI container (growactive-tools-hdi) credentials as one JSON string.
+            # optional:true so an absent/renamed Secret just disables audit logging.
             - name: HANA_CREDENTIALS
               valueFrom:
                 secretKeyRef:
@@ -93,11 +150,13 @@ spec:
                   optional: true
           resources:
             requests:
-              cpu: "250m"
-              memory: "512Mi"
+              cpu: "50m"
+              memory: "64Mi"
             limits:
-              cpu: "1500m"
-              memory: "2Gi"
+              cpu: "500m"
+              memory: "256Mi"
+          # Pass-through health: the proxy forwards /healthz to the agent, so a 200
+          # here confirms both the proxy and the agent behind it are serving.
           livenessProbe:
             httpGet: { path: /healthz, port: 8080 }
             initialDelaySeconds: 20

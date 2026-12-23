@@ -1,0 +1,58 @@
+# In-cluster build of the AUDIT-PROXY sidecar image with Kaniko. Build context is
+# the audit-proxy/ subfolder of the repo.
+#
+#   kubectl apply -f k8s/build/kaniko-audit-proxy.yaml
+#   kubectl -n s4pc wait --for=condition=complete job/kaniko-build-tcgen-audit-proxy --timeout=15m
+#   kubectl -n s4pc logs job/kaniko-build-tcgen-audit-proxy -f
+#
+# Re-run after a code push:
+#   kubectl -n s4pc delete job kaniko-build-tcgen-audit-proxy --ignore-not-found
+#   kubectl apply -f k8s/build/kaniko-audit-proxy.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: kaniko-build-tcgen-audit-proxy
+  namespace: s4pc
+spec:
+  backoffLimit: 1
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      volumes:
+        - name: dockerconfig
+          emptyDir: {}
+      initContainers:
+        - name: docker-config
+          image: busybox:1.36
+          command: ["sh", "-c"]
+          args:
+            - |
+              AUTH=$(printf '%s:%s' "$REG_USER" "$REG_PASS" | base64 | tr -d '\n')
+              cat > /kaniko/.docker/config.json <<EOF
+              {"auths":{"$PUSH_ADDR":{"auth":"$AUTH"}}}
+              EOF
+          env:
+            - name: PUSH_ADDR
+              value: "dockerregistry.docker-registry.svc.cluster.local:5000"
+            - name: REG_USER
+              valueFrom: { secretKeyRef: { name: dockerregistry-config, key: username } }
+            - name: REG_PASS
+              valueFrom: { secretKeyRef: { name: dockerregistry-config, key: password } }
+          volumeMounts:
+            - { name: dockerconfig, mountPath: /kaniko/.docker }
+      containers:
+        - name: kaniko
+          image: gcr.io/kaniko-project/executor:v1.23.2
+          args:
+            - --context=git://github.com/chaitanyacgk55/test-case-generator.git#refs/heads/main
+            - --context-sub-path=audit-proxy
+            - --dockerfile=Dockerfile
+            - --destination=dockerregistry.docker-registry.svc.cluster.local:5000/s4hpc-tcgen-audit-proxy:v1
+            - --insecure
+            - --skip-tls-verify
+          volumeMounts:
+            - { name: dockerconfig, mountPath: /kaniko/.docker }
+          resources:
+            requests: { cpu: "500m", memory: "1Gi" }
+            limits: { cpu: "2", memory: "4Gi" }
