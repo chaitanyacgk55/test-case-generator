@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SAP Test Case Generator</title>
+    <style>
+      body { font-family: "72", Arial, sans-serif; display: flex; align-items: center;
+             justify-content: center; height: 100vh; margin: 0; color: #32363a; }
+    </style>
+  </head>
+  <body>
+    <p>Opening the SAP Test Case Generator…</p>
+    <!--
+      This HTML5-repo app is a thin launcher. It exists so SAP Build Work Zone's
+      "HTML5 Apps" content automatically lists the Test Case Generator (so it can be
+      added to groups/roles). On open, it redirects the browser to the Kyma-hosted
+      app, where the standalone approuter performs the XSUAA login (silent SSO,
+      same subaccount IdP). window.top is used so the redirect takes over the whole
+      tab when Work Zone renders the app inside an iframe.
+    -->
+    <script>
+      (function () {
+        var url = "https://s4hpc-tcgen.a0967b4.kyma.ondemand.com/";
+        try { window.top.location.replace(url); }
+        catch (e) { window.location.replace(url); }
+      })();
+    </script>
+    <noscript>
+      <a href="https://s4hpc-tcgen.a0967b4.kyma.ondemand.com/">Open the SAP Test Case Generator</a>
+    </noscript>
+  </body>
+</html>

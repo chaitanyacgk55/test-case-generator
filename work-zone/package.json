@@ -1,0 +1,12 @@
+{
+  "name": "s4hpc-tcgen-html5-deployer",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Uploads the Test Case Generator launcher app to the HTML5 Application Repository so SAP Build Work Zone lists it automatically",
+  "dependencies": {
+    "@sap/html5-app-deployer": "^7"
+  },
+  "scripts": {
+    "start": "node node_modules/@sap/html5-app-deployer/index.js"
+  }
+}

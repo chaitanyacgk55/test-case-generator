@@ -1,0 +1,48 @@
+# One-shot Job that uploads the Test Case Generator launcher app into the HTML5
+# Application Repository (app-host). After it completes, SAP Build Work Zone's
+# "HTML5 Apps" content automatically lists "SAP Test Case Generator" so it can be
+# added to a group/role (no hand-created tile).
+#
+#   kubectl apply -f k8s/html5-deployer-job.yaml
+#   kubectl -n s4pc wait --for=condition=complete job/s4hpc-tcgen-html5-deploy --timeout=5m
+#   kubectl -n s4pc logs job/s4hpc-tcgen-html5-deploy
+#
+# Re-run after changing the app content (a Job is immutable — delete + re-apply):
+#   kubectl -n s4pc delete job s4hpc-tcgen-html5-deploy --ignore-not-found
+#   kubectl apply -f k8s/html5-deployer-job.yaml
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: s4hpc-tcgen-html5-deploy
+  namespace: s4pc
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 3600
+  template:
+    spec:
+      restartPolicy: Never
+      imagePullSecrets:
+        - name: dockerregistry-config
+      volumes:
+        # The app-host ServiceBinding Secret, mounted as files. @sap/xsenv reads it
+        # under SERVICE_BINDING_ROOT to find the html5-apps-repo instance to upload to.
+        - name: html5-host
+          secret:
+            secretName: s4hpc-tcgen-html5-host-binding
+      containers:
+        - name: deployer
+          image: localhost:32137/s4hpc-tcgen-html5-deployer:v1
+          imagePullPolicy: Always
+          env:
+            - name: SERVICE_BINDING_ROOT
+              value: /bindings
+            # @sap/xsenv/cf-nodejs-logging expect a (possibly empty) VCAP_APPLICATION.
+            - name: VCAP_APPLICATION
+              value: "{}"
+          volumeMounts:
+            - name: html5-host
+              mountPath: /bindings/s4hpc-tcgen-html5-host
+              readOnly: true
+          resources:
+            requests: { cpu: "100m", memory: "256Mi" }
+            limits: { cpu: "500m", memory: "512Mi" }

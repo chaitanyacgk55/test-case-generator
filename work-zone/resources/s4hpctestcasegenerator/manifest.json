@@ -1,0 +1,35 @@
+{
+  "_version": "1.59.0",
+  "sap.app": {
+    "id": "s4hpctestcasegenerator",
+    "type": "application",
+    "applicationVersion": { "version": "0.1.0" },
+    "title": "SAP Test Case Generator",
+    "subTitle": "SAP Cloud ALM manual test cases from FDDs",
+    "description": "Generates SAP Cloud ALM manual test cases from functional design documents (hosted in Kyma).",
+    "tags": { "keywords": ["SAP", "Cloud ALM", "Test Case", "S/4HANA"] },
+    "crossNavigation": {
+      "inbounds": {
+        "tcgen-display": {
+          "semanticObject": "S4HPCTestCaseGenerator",
+          "action": "Display",
+          "title": "SAP Test Case Generator",
+          "subTitle": "Generate Cloud ALM test cases",
+          "icon": "sap-icon://create-form",
+          "signature": {
+            "parameters": {},
+            "additionalParameters": "allowed"
+          }
+        }
+      }
+    }
+  },
+  "sap.cloud": {
+    "service": "s4hpc.tcgen"
+  },
+  "sap.ui": {
+    "technology": "UI5",
+    "icons": { "icon": "sap-icon://create-form" },
+    "deviceTypes": { "desktop": true, "tablet": true, "phone": true }
+  }
+}

@@ -1,0 +1,28 @@
+# HTML5 Application Repository (app-host) + binding. Holds the Test Case Generator
+# launcher app so SAP Build Work Zone's "HTML5 Apps" content lists it automatically
+# (no hand-created tile needed). Applied on its own (not part of `kubectl apply -k .`):
+#
+#   kubectl apply -f k8s/html5-repo.yaml
+#   kubectl get serviceinstance s4hpc-tcgen-html5-host -n s4pc -w     # READY true
+#   kubectl get servicebinding  s4hpc-tcgen-html5-host-binding -n s4pc
+#
+# Requires the html5-apps-repo / app-host plan entitled to the subaccount (it comes
+# with SAP Build Work Zone). If provisioning fails "not entitled", add it in BTP
+# Cockpit -> Entitlements.
+apiVersion: services.cloud.sap.com/v1
+kind: ServiceInstance
+metadata:
+  name: s4hpc-tcgen-html5-host
+  namespace: s4pc
+spec:
+  serviceOfferingName: html5-apps-repo
+  servicePlanName: app-host
+---
+apiVersion: services.cloud.sap.com/v1
+kind: ServiceBinding
+metadata:
+  name: s4hpc-tcgen-html5-host-binding
+  namespace: s4pc
+spec:
+  serviceInstanceName: s4hpc-tcgen-html5-host
+  secretName: s4hpc-tcgen-html5-host-binding
