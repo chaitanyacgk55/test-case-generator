@@ -127,11 +127,11 @@ spec:
               value: "http://127.0.0.1:8088"
             - name: AGENT_NAME
               value: "SAP Cloud ALM Test Case Generator"
-            # This deployment calls one AI Core deployment (deccb24b09f3721c, a
-            # Claude model). The bundle does not return the model id, so log it as a
-            # configured constant. Set this to the exact served model name if known.
+            # Exact model served by AI Core deployment deccb24b09f3721c (resource
+            # group growactivaite), confirmed via the AI Core deployments API.
+            # The bundle does not return the model id, so log it as this constant.
             - name: LLM_MODEL
-              value: "sap-ai-core/deccb24b09f3721c (claude)"
+              value: "anthropic--claude-4.8-opus"
             # Paths (POST) that count as a generation to audit. On /a2a/jsonrpc only
             # send/stream methods are logged (polling calls are skipped).
             - name: AUDIT_PATHS
