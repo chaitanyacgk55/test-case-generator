@@ -1,0 +1,13 @@
+{
+  "name": "s4hpc-tcgen-db",
+  "version": "1.0.0",
+  "description": "HDI container content — deploys LLM_GATEWAY_CALLS, AGENT_LOG_MIGRATION_FACTORY and AGENT_LOG_DATA_STRATEGY_BUILDER into the shared growActive-tools-hdi container",
+  "private": true,
+  "dependencies": {
+    "@sap/hdi-deploy": "^5.3.0",
+    "hdb": "^0.19.9"
+  },
+  "scripts": {
+    "start": "node node_modules/@sap/hdi-deploy/deploy.js --no-auto-undeploy"
+  }
+}
