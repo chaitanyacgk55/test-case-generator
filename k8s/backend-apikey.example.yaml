@@ -1,0 +1,32 @@
+# The fixed API key that authorizes requests to the agent.
+#
+# WHY: the packaged tester-release launcher forces the agent into AUTH_MODE=api-key
+# (it appends a random per-session `launcher:<key>` to AUTH_API_KEYS), so every /a2a
+# call needs an X-API-Key. Callers reach the pod via the approuter, which carries the
+# XSUAA JWT, NOT this key. So we give the agent a FIXED key here and have the
+# audit-proxy inject it, so generations work through the Work Zone tile without the
+# launcher's `#key` in the URL.
+#
+#   AUTH_API_KEYS   -> agent env (format "name:key"); the launcher keeps it and adds
+#                      its own random key. key must be 16+ chars.
+#   BACKEND_API_KEY -> audit-proxy env; the bare key it injects as X-API-Key.
+# The two MUST share the same key value.
+#
+# Generate + apply (don't commit the real key; k8s/backend-apikey.yaml is gitignored):
+#   KEY=$(node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))")
+#   kubectl create secret generic s4hpc-tcgen-apikey -n s4pc \
+#     --from-literal=AUTH_API_KEYS="workzone:$KEY" \
+#     --from-literal=BACKEND_API_KEY="$KEY" \
+#     --dry-run=client -o yaml | kubectl apply -f -
+#   kubectl -n s4pc rollout restart deploy/s4hpc-tcgen
+#
+# Or fill the two values below (same key) and `kubectl apply -f k8s/backend-apikey.yaml`.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: s4hpc-tcgen-apikey
+  namespace: s4pc
+type: Opaque
+stringData:
+  AUTH_API_KEYS: "workzone:<your-32-char-key>"
+  BACKEND_API_KEY: "<your-32-char-key>"

@@ -50,6 +50,12 @@ const PEEK_LIMIT = 16 * 1024;
 const RESP_SNIFF_LIMIT = 64 * 1024;
 const UPLOAD_MAX_BYTES = Number(process.env.UPLOAD_MAX_BYTES || 100 * 1024 * 1024);
 const FAIL_OPEN = String(process.env.MALWARE_SCAN_REQUIRED || '').toLowerCase() === 'false';
+// The tester-release launcher forces the agent into AUTH_MODE=api-key (it appends a
+// random `launcher:<key>` to AUTH_API_KEYS). Callers reach us via the approuter,
+// which carries the XSUAA JWT — NOT the agent's X-API-Key — so every /a2a call would
+// 401. We give the agent a FIXED key (AUTH_API_KEYS=...:<BACKEND_API_KEY>) and inject
+// that key here, so requests are authorized without needing the launcher's #key.
+const BACKEND_API_KEY = process.env.BACKEND_API_KEY || '';
 
 const HOP = new Set(['connection', 'keep-alive', 'proxy-authenticate', 'proxy-authorization',
   'te', 'trailer', 'transfer-encoding', 'upgrade']);
@@ -175,6 +181,12 @@ function fwdHeaders(req) {
   const h = {};
   for (const [k, v] of Object.entries(req.headers)) if (!HOP.has(k.toLowerCase())) h[k] = v;
   h['x-forwarded-host'] = h['x-forwarded-host'] || req.headers.host;
+  // Inject the agent's fixed API key (overriding any key the browser may carry), so
+  // requests arriving with only the XSUAA JWT are authorized by the agent.
+  if (BACKEND_API_KEY) {
+    for (const k of Object.keys(h)) if (k.toLowerCase() === 'x-api-key') delete h[k];
+    h['x-api-key'] = BACKEND_API_KEY;
+  }
   return h;
 }
 
@@ -295,6 +307,6 @@ function handleStream(req, res, urlPath, candidate) {
 }
 
 server.on('listening', () => {
-  console.log(`[audit-proxy] listening on :${PORT} -> ${BACKEND.href}  (hana=${hanaEnabled() ? 'on' : 'off'}, malware=${malwareEnabled() ? (FAIL_OPEN ? 'on/fail-open' : 'on/fail-closed') : 'off'}, sniff=${SNIFF ? 'on' : 'off'})`);
+  console.log(`[audit-proxy] listening on :${PORT} -> ${BACKEND.href}  (hana=${hanaEnabled() ? 'on' : 'off'}, malware=${malwareEnabled() ? (FAIL_OPEN ? 'on/fail-open' : 'on/fail-closed') : 'off'}, apikey-inject=${BACKEND_API_KEY ? 'on' : 'off'}, sniff=${SNIFF ? 'on' : 'off'})`);
 });
 server.listen(PORT, '0.0.0.0');

@@ -8,6 +8,8 @@
 k8s/brain-access.yaml
 # Real malware scanner service-key copy — never commit.
 k8s/malware-access.yaml
+# Real backend API key copy — never commit.
+k8s/backend-apikey.yaml
 
 # Node / editor noise
 node_modules/

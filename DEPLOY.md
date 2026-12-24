@@ -362,6 +362,32 @@ rejected (422) and the pod logs `[audit] ... REJECTED malware ...`.
 > (not inline bytes) are not proxy-scanned — keep `FILE_URL_ALLOWLIST` empty on the
 > agent so only inline uploads are accepted.
 
+## Agent API key (so generations work through the tile)
+
+The packaged tester-release launcher **forces the agent into `AUTH_MODE=api-key`**
+(it appends a random per-session `launcher:<key>` to `AUTH_API_KEYS` and advertises
+`X-API-Key` in its agent card), regardless of `AUTH_MODE=none`. Callers reach the pod
+through the approuter, which carries the XSUAA JWT — not that key — so without a fix
+every `/a2a` call returns **401 "Credentials required: X-API-Key header"**, and the
+Work Zone tile loads the UI but generations fail.
+
+Fix: give the agent a **fixed** key (the launcher keeps it alongside its random one)
+and have the **audit-proxy inject** it as `X-API-Key` on every forwarded request. One
+Secret `s4hpc-tcgen-apikey` holds both halves (`AUTH_API_KEYS` for the agent,
+`BACKEND_API_KEY` for the proxy). Create it (see `k8s/backend-apikey.example.yaml`):
+
+```powershell
+$KEY = node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+kubectl create secret generic s4hpc-tcgen-apikey -n s4pc `
+  --from-literal=AUTH_API_KEYS="workzone:$KEY" --from-literal=BACKEND_API_KEY="$KEY" `
+  --dry-run=client -o yaml | kubectl apply -f -
+kubectl -n s4pc rollout restart deploy/s4hpc-tcgen
+```
+
+Startup log then shows `apikey-inject=on`, and `/a2a` calls through the proxy are
+authorized. (The proper long-term fix is a server build of the agent that honors
+`AUTH_MODE=none`; this makes the tester build usable behind the approuter today.)
+
 ---
 
 ## Common issues (same cluster as the Code Reviewer, so the same fixes apply)

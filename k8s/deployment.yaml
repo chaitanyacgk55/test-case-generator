@@ -47,11 +47,21 @@ spec:
             # Pick the SAP Generative AI Hub (AI Core) provider explicitly.
             - name: LLM_PROVIDER
               value: "sap-ai-core"
-            # The approuter performs the XSUAA login and scope check in front of
-            # this pod, and the pod is only reachable from the approuter (ClusterIP
-            # + NetworkPolicy). So the backend itself runs without its own auth.
+            # NOTE: the packaged tester-release launcher OVERRIDES AUTH_MODE to
+            # "api-key" and HOST to 127.0.0.1 regardless of what we set here (see the
+            # probes/audit-proxy comments). It APPENDS a random launcher key to
+            # AUTH_API_KEYS. So we set a FIXED key below; the audit-proxy injects it
+            # as X-API-Key so callers arriving via the approuter (XSUAA JWT only) are
+            # authorized. AUTH_MODE=none is kept for correctness if a future server
+            # build honors it.
             - name: AUTH_MODE
               value: "none"
+            # Fixed API key the agent accepts (format "name:key"); the audit-proxy
+            # injects the matching key. From the s4hpc-tcgen-apikey Secret; optional so
+            # an absent Secret doesn't block startup (auth would then need the #key).
+            - name: AUTH_API_KEYS
+              valueFrom:
+                secretKeyRef: { name: s4hpc-tcgen-apikey, key: AUTH_API_KEYS, optional: true }
             - name: UI_ENABLED
               value: "on"
             - name: A2A_LEGACY_COMPAT
@@ -183,6 +193,13 @@ spec:
             # Hard cap on a scanned request body (bytes). Larger -> 413.
             - name: UPLOAD_MAX_BYTES
               value: "104857600"
+            # Fixed agent API key to inject as X-API-Key on every forwarded request,
+            # so callers via the approuter (XSUAA JWT only) are authorized by the
+            # agent (the launcher forces it into AUTH_MODE=api-key). Same key the
+            # agent accepts via AUTH_API_KEYS. optional -> absent = no injection.
+            - name: BACKEND_API_KEY
+              valueFrom:
+                secretKeyRef: { name: s4hpc-tcgen-apikey, key: BACKEND_API_KEY, optional: true }
           resources:
             requests:
               cpu: "50m"
