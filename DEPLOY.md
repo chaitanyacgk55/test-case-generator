@@ -320,6 +320,48 @@ Then query the table (SAP HANA Database Explorer, or see the earlier `SYS.TABLE_
 `k8s/hana.yaml` (not applied here) reproduces the instance+binding if it ever has to
 be recreated.
 
+## Malware scanning on upload (SAP BTP Malware Scanning Service)
+
+Same protection as the SAP Code Reviewer: every uploaded file is scanned by the
+ClamAV-based **Malware Scanning Service** and infected files are rejected before
+they are processed. Because the agent is a prebuilt bundle, the scan runs in the
+**audit-proxy sidecar**, which intercepts each generation request, extracts the
+uploaded file bytes from the A2A payload (base64 `fileWithBytes` / `bytes`), and
+`POST`s each to the scanner (HTTP Basic auth, `application/octet-stream`) **before**
+forwarding to the agent.
+
+- **Malware found** → the proxy returns **HTTP 422** and the request never reaches the agent.
+- **Scanner unreachable / errors** → **fail-closed** by default (**HTTP 503**, upload
+  blocked). Set `MALWARE_SCAN_REQUIRED=false` on the sidecar to **fail-open**.
+- **Not configured** (no `malware-access` Secret) → scanning is disabled and the proxy
+  is a pure transparent passthrough — no behaviour change.
+
+**Credentials** come from a Cloud Foundry **service key** on the shared
+`malware-scanner` (`clamav`) instance (the Code Reviewer reuses the same one). Create
+the `malware-access` Secret from `k8s/malware-access.example.yaml`, then roll the pod:
+
+```powershell
+cp k8s/malware-access.example.yaml k8s/malware-access.yaml   # gitignored; fill the 3 values
+kubectl apply -f k8s/malware-access.yaml
+kubectl -n s4pc rollout restart deploy/s4hpc-tcgen
+```
+
+Verify at startup and with the harmless **EICAR** test string (every scanner flags it):
+
+```powershell
+kubectl logs -n s4pc deploy/s4hpc-tcgen -c audit-proxy --tail=3
+# expect: [audit-proxy] listening on :8080 -> ...  (hana=on, malware=on/fail-closed, ...)
+```
+
+Upload a clean file → generates normally; upload an EICAR file → the request is
+rejected (422) and the pod logs `[audit] ... REJECTED malware ...`.
+
+> Note: scanned upload requests are **buffered** in the sidecar (hence its 1Gi limit
+> and the `UPLOAD_MAX_BYTES` cap, default 100 MB). Non-upload traffic (UI, SSE,
+> downloads) still streams through untouched. Files passed to the agent as **URLs**
+> (not inline bytes) are not proxy-scanned — keep `FILE_URL_ALLOWLIST` empty on the
+> agent so only inline uploads are accepted.
+
 ---
 
 ## Common issues (same cluster as the Code Reviewer, so the same fixes apply)

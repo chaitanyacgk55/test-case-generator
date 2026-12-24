@@ -159,13 +159,39 @@ spec:
                   name: growactive-tools-hdi-binding
                   key: credentials
                   optional: true
+            # ── Malware scanning (SAP BTP Malware Scanning Service / ClamAV) ────
+            # Every uploaded file in a generation request is scanned BEFORE it
+            # reaches the agent; infected uploads are rejected with HTTP 422. Same
+            # service/contract as the SAP Code Reviewer. Credentials come from the
+            # optional `malware-access` Secret (a CF service key of the shared
+            # scanner). optional:true -> absent Secret = scanning disabled (the proxy
+            # is then a pure transparent passthrough), so this never blocks startup.
+            - name: MALWARE_SCAN_URL
+              valueFrom:
+                secretKeyRef: { name: malware-access, key: MALWARE_SCAN_URL, optional: true }
+            - name: MALWARE_USERNAME
+              valueFrom:
+                secretKeyRef: { name: malware-access, key: MALWARE_USERNAME, optional: true }
+            - name: MALWARE_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: malware-access, key: MALWARE_PASSWORD, optional: true }
+            # Default fail-CLOSED (block uploads if the scanner errors/unreachable).
+            # Set "false" to fail-OPEN (store with a warning) if availability matters
+            # more than guaranteed scanning.
+            - name: MALWARE_SCAN_REQUIRED
+              value: "true"
+            # Hard cap on a scanned request body (bytes). Larger -> 413.
+            - name: UPLOAD_MAX_BYTES
+              value: "104857600"
           resources:
             requests:
               cpu: "50m"
-              memory: "64Mi"
+              memory: "128Mi"
             limits:
-              cpu: "500m"
-              memory: "256Mi"
+              # Higher than audit-only: scanned upload requests are buffered + base64
+              # decoded in memory before forwarding.
+              cpu: "1"
+              memory: "1Gi"
           # Readiness is a pass-through /healthz (ready only once the agent behind it
           # is serving). Liveness is a TCP check of the proxy itself, so the proxy is
           # NOT killed while the agent is briefly down/restarting. A startupProbe gates
